@@ -18824,7 +18824,7 @@ async function initLLM(){
       if(CFG.appcheckDebug && !CFG.appcheckSiteKey){ try{ self.FIREBASE_APPCHECK_DEBUG_TOKEN=true; }catch(e){} }
       var provider=CFG.appcheckSiteKey
         ? new acMod.ReCaptchaV3Provider(CFG.appcheckSiteKey)
-        : new acMod.DebugProvider();
+        : (acMod.DebugProvider ? new acMod.DebugProvider() : new acMod.ReCaptchaV3Provider('debug-mode-placeholder'));   /* الـ Web SDK مفيهوش DebugProvider: وضع الديباج بيتفعّل بـ FIREBASE_APPCHECK_DEBUG_TOKEN والـ provider بيتتجاهل */
       acMod.initializeAppCheck(aiApp,{ provider:provider, isTokenAutoRefreshEnabled:true });
     }catch(e){ console.warn('[HAC-LLM] App Check init failed (مكمل من غيره):',e); }
   }
