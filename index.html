@@ -8953,7 +8953,8 @@ function abbr(n){ n=Number(n)||0; var a=Math.abs(n);
 }
 function pct(a,b){ return b?(a/b*100).toFixed(1)+'%':'0%'; }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function units(r){ if(r&&typeof r.u==='number') return r.u; var q=toNum(r.qty); return (q&&q>0)?q:1; }
+function units(r){ if(r&&typeof r.u==='number') return r.u; var q=toNum(r.qty); if(q!==null&&q<=0) return 0; return (q&&q>0)?q:1; }   /* Quantity 0 → مش بتتقري كمعدة · فاضي/مفيش عمود → 1 زي الأول */
+function qtyZero(r){ var q=toNum(r&&r.qty); return q!==null&&q<=0; }
 function uSum(rows){ return rows.reduce(function(a,r){ return a+units(r); },0); }
 /* عدد الشهور المختلفة الموجودة فعلاً في الصفوف دي — يُستخدم عشان نحسب "متوسط لكل شهر"
    بدل ما نجمع نفس المعدة كذا مرة (مرة لكل شهر) لو أكتر من شهر شغال في نفس الوقت. */
@@ -8998,21 +8999,24 @@ function moDedupeUnits(rows){
     var code=normKey(r.code);
     /* Rebar Cutter / Rebar Bender مستثناة من الدمج: بتتعد بالـ Quantity زي الأول */
     var eq=normKey(r.equipment);
-    if(eq.indexOf('rebarcutter')>=0 || eq.indexOf('rebarbender')>=0){ delete r.u; r.status=deriveStatus(r); return; }
-    r.u=1; r.qty=1;
-    if(!m||!code){ r.status=deriveStatus(r); return; }
+    var z0=qtyZero(r);   /* الكمية الأصلية 0 */
+    if(eq.indexOf('rebarcutter')>=0 || eq.indexOf('rebarbender')>=0){ if(z0) r.u=0; else delete r.u; r.status=deriveStatus(r); return; }
+    r._z=z0; r.u=z0?0:1; r.qty=z0?0:1;
+    if(!m||!code){ r.status=deriveStatus(r); delete r._z; return; }
     var k=m+'|'+code; (groups[k]=groups[k]||[]).push(r);
   });
   Object.keys(groups).forEach(function(k){
-    var g=groups[k], best=g[0], w=0, sb=0, rp=0, av=false;
+    var g=groups[k], best=null, w=0, sb=0, rp=0, av=false;
     g.forEach(function(r){
       var rw=toNum(r.worked)||0;
       w+=rw; sb+=toNum(r.standby)||0; rp+=toNum(r.repair)||0; if(toNum(r.avail)===1) av=true;
+      if(r._z) return;   /* صف الكمية 0 مينفعش يتعد كمعدة */
+      if(!best){ best=r; return; }
       var bw=toNum(best.worked)||0;
       if(rw>bw || (rw===bw && (toNum(r.utl)||0)>(toNum(best.utl)||0))) best=r;
     });
     var st=(rp>0)?'Under Repair':(sb>0?'Standby':((av||w>0)?'Working':'Not Available'));
-    g.forEach(function(r){ r.u=(r===best)?1:0; r.qty=r.u; r.status=st; });
+    g.forEach(function(r){ r.u=(r===best)?1:0; r.qty=r.u; r.status=st; delete r._z; });
   });
   return rows;
 }
@@ -9835,7 +9839,15 @@ document.getElementById('mo-sl-prev').addEventListener('click',function(){ docum
 document.getElementById('mo-sl-next').addEventListener('click',function(){ document.getElementById('mo-months').scrollLeft+=220; });
 document.getElementById('mo-btn-table').addEventListener('click',function(){ moTableOpen=!moTableOpen; document.getElementById('mo-table-wrap').classList.toggle('mo-hide',!moTableOpen); this.classList.toggle('accent',moTableOpen); if(moTableOpen) moTableApply(); });
 document.getElementById('mo-btn-audit').addEventListener('click',function(){ moAuditOpen=!moAuditOpen; document.getElementById('mo-audit').style.display=moAuditOpen?'block':'none'; this.classList.toggle('accent',moAuditOpen); if(moAuditOpen) moRenderAudit(); });
-document.getElementById('mo-btn-refresh').addEventListener('click',function(){ moLoadDataset(true); });
+document.getElementById('mo-btn-refresh').addEventListener('click',function(){
+  if(moBusy) return;
+  if(moData&&moData.length){
+    moDedupeUnits(moData);   /* يطبّق قاعدة الكمية على الداتا الموجودة بدون إعادة رفع أو قراءة كاملة */
+    moRender();
+    if(typeof toast==='function') toast('✓ Refreshed · '+uSum(moData).toLocaleString()+' units','success');
+    moCheckFresh();          /* قراءة meta واحدة: لو حد غيّر الداتا من جهاز تاني بيتحمّل تلقائي */
+  } else { moLoadDataset(true); }
+});
 document.getElementById('mo-btn-export-pdf').addEventListener('click',function(){ moExportPDF(); });
 document.getElementById('mo-btn-export-xlsx').addEventListener('click',moDashXlsx);
 document.getElementById('mo-btn-director').addEventListener('click',moDirectorReport);
