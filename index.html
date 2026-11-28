@@ -18631,7 +18631,7 @@ console.log('%c🚀 HAC AI Agent upgraded to v2.0 — '+Object.keys(T).length+' 
   .auth-card{width:100% !important;max-width:380px;padding:28px 20px !important}
 
   /* ── التوب بار ── */
-  .topbar{height:auto !important;min-height:48px;padding:6px 10px !important;padding-top:calc(6px + env(safe-area-inset-top)) !important;gap:6px;flex-wrap:nowrap}
+  .topbar{height:auto !important;min-height:48px;padding:6px 10px !important;gap:6px;flex-wrap:nowrap}
   .topbar-left{gap:8px !important;min-width:0;flex:0 1 auto}
   .topbar-title{display:none !important}
   .topbar-right{gap:6px !important;flex-wrap:wrap;justify-content:flex-end;min-width:0}
@@ -18699,7 +18699,7 @@ console.log('%c🚀 HAC AI Agent upgraded to v2.0 — '+Object.keys(T).length+' 
 
   /* ── إشعارات ── */
   #toast{left:10px !important;right:10px !important;bottom:calc(74px + env(safe-area-inset-bottom)) !important;max-width:none !important;text-align:center}
-  #ws-notification-banner{left:8px !important;right:8px !important;top:calc(8px + env(safe-area-inset-top)) !important}
+  #ws-notification-banner{left:8px !important;right:8px !important;top:8px !important}
 }
 
 /* تليفونات صغيرة */
@@ -18718,6 +18718,25 @@ console.log('%c🚀 HAC AI Agent upgraded to v2.0 — '+Object.keys(T).length+' 
   .nav-item{min-height:36px;flex-direction:row !important;gap:6px !important;font-size:11px !important}
   .content{padding-bottom:calc(60px + env(safe-area-inset-bottom)) !important}
   .modal,.breakdown-box{max-height:96vh !important}
+}
+
+/* ═════ PHONE = عرض فقط: شيل أزرار التعديل / الاستيراد / الحذف وسيب الداتا تاخد المساحة ═════ */
+@media (max-width:860px){
+  /* Master Owned */
+  #mo-btn-import,#mo-btn-combined,#mo-btn-smart-update,#mo-btn-smart-add,#mo-btn-add-month,#mo-btn-del-month,#mo-btn-wipe,#mo-import-row,#mo-progress{display:none !important}
+  /* Master Rental */
+  #page-masterrental [data-act="smart-pick"],#page-masterrental [data-act="combined-import"],#page-masterrental [data-act="addmonth"],
+  #page-masterrental [data-act="delmonth"],#page-masterrental [data-act="wipe"]{display:none !important}
+  /* Equipment List / H-M / Follow-Up / Rental DB (استيراد ومسح) */
+  #btn-import-eq,#btn-clear-import,#btn-hm-import,#fu-btn-upload,#mo-btn-import,.rd-admin,
+  label:has(>input[type=file]),#fu-btn-backups{display:none !important}
+  /* باقي الأزرار (Table / Refresh / Export / Director…) في صف واحد بيتسحب بدل 4 صفوف */
+  #page-masterowned div:has(>#mo-btn-table),#page-masterrental #mr-body>div:first-child{flex-wrap:nowrap !important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:4px}
+  #page-masterowned div:has(>#mo-btn-table)::-webkit-scrollbar,#page-masterrental #mr-body>div:first-child::-webkit-scrollbar{display:none}
+  #page-masterowned div:has(>#mo-btn-table)>*,#page-masterrental #mr-body>div:first-child>*{flex:0 0 auto !important;white-space:nowrap}
+  #page-masterrental #mr-body>div:first-child>span{display:none !important}
+  /* زرار الـ AI العايم ما يغطيش البار السفلي */
+  #hac-agent-fab{bottom:calc(74px + env(safe-area-inset-bottom)) !important;left:10px !important;width:46px !important;height:46px !important;font-size:22px !important;opacity:.92}
 }
 </style>
 </body>
