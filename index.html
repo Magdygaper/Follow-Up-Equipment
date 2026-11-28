@@ -8931,7 +8931,10 @@ function toNum(v){
   return isNaN(n)?null:n;
 }
 function toISODate(v){
-  if(v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10);
+  if(v instanceof Date && !isNaN(v)){   /* local calendar day (+12h safety): toISOString() is UTC and pushed 00:00 dates of Cairo (UTC+2/+3) to the PREVIOUS day -> 1st of the month landed in the previous month */
+    var w=new Date(v.getTime()+43200000), p2=function(n){ return n<10?'0'+n:''+n; };
+    return w.getFullYear()+'-'+p2(w.getMonth()+1)+'-'+p2(w.getDate());
+  }
   if(typeof v==='number' && v>20000 && v<70000) return new Date(Math.round((v-25569)*86400000)).toISOString().slice(0,10);
   var d=new Date(v);
   return (!isNaN(d.getTime()) && v) ? d.toISOString().slice(0,10) : (v?String(v).slice(0,10):null);
@@ -10127,11 +10130,21 @@ var COL_MATCHERS=[
 ];
 function moMatchCol(key,h){ return key.charAt(0)==='=' ? h===key.slice(1) : key.split('|').some(function(k){ return h.indexOf(k)>=0; }); }
 function moFindHeader(raw){
-  for(var i=0;i<Math.min(raw.length,12);i++){
+  for(var i=0;i<Math.min(raw.length,40);i++){
     var row=(raw[i]||[]).map(normKey);
     if(row.indexOf('equipment')>=0&&(row.indexOf('profitcenter')>=0||row.indexOf('project')>=0||row.indexOf('projectdescription')>=0)) return i;
   }
   return -1;
+}
+/* يدوّر على الشيت اللي فيه صف العناوين: يفضّل الشيت اللي اسمه فيه master/owned، وبعدين باقي الشيتات بالترتيب (مش بس أول شيت) */
+function moSheetRaw(wb){
+  var names=wb.SheetNames.slice().sort(function(a,b){ var pa=/master|own/i.test(a)?0:1, pb=/master|own/i.test(b)?0:1; return pa-pb; });
+  for(var k=0;k<names.length;k++){
+    var ws=wb.Sheets[names[k]]; if(!ws) continue;
+    var raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+    if(moFindHeader(raw)>=0) return raw;
+  }
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
 }
 function moMapHeaders(hr){
   var map={};
@@ -10170,7 +10183,7 @@ function moHandleImport(input){
   reader.onload=function(e){
     try{
       var wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});
-      var raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      var raw=moSheetRaw(wb);
       var hi=moFindHeader(raw);
       if(hi<0){ if(typeof toast==='function') toast('مش لاقي صف العناوين','error'); input.value=''; return; }
       var map=moMapHeaders(raw[hi]);
@@ -10309,8 +10322,8 @@ function moMonthAdd(){
     var rd=new FileReader();
     rd.onload=function(e){ try{
       var wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});
-      var raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
-      var hi=moFindHeader(raw); if(hi<0){ toast('Header row not found','error'); return; }
+      var raw=moSheetRaw(wb);
+      var hi=moFindHeader(raw); if(hi<0){ toast('Header row not found [v2] — sheets read: '+wb.SheetNames.join(' | ')+' · rows: '+raw.length,'error'); return; }
       var map=moMapHeaders(raw[hi]); if(map.equipment===undefined){ toast('Equipment column not found','error'); return; }
       var all=[]; for(var i=hi+1;i<raw.length;i++){ var r=raw[i]; if(!r||!r.some(function(c){ return String(c).trim()!==''; })) continue; all.push(moNormalizeRow(r,map)); }
       if(!all.length){ toast('No rows found','error'); return; }
@@ -14649,7 +14662,7 @@ function moSmartHandleImport(input, mode){
   reader.onload=function(e){
     try{
       var wb=XLSX.read(e.target.result,{type:'binary',cellDates:true});
-      var raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      var raw=moSheetRaw(wb);
       var hi=moFindHeader(raw);
       if(hi<0){ if(typeof toast==='function') toast('مش لاقي صف العناوين','error'); input.value=''; return; }
       var map=moMapHeaders(raw[hi]);
