@@ -9000,7 +9000,8 @@ function moDedupeUnits(rows){
     /* Rebar Cutter / Rebar Bender مستثناة من الدمج: بتتعد بالـ Quantity زي الأول */
     var eq=normKey(r.equipment);
     var z0=qtyZero(r);   /* الكمية الأصلية 0 */
-    if(eq.indexOf('rebarcutter')>=0 || eq.indexOf('rebarbender')>=0){ if(z0) r.u=0; else delete r.u; r.status=deriveStatus(r); return; }
+    /* الكود Cutting Machine = Rebar Cutter و Bender Machine = Rebar Bender (حتى لو اسم المعدة مكتوب غلط): بيتعدوا بالكمية */
+    if(eq.indexOf('rebarcutter')>=0 || eq.indexOf('rebarbender')>=0 || code==='cuttingmachine' || code==='bendermachine'){ if(z0) r.u=0; else delete r.u; r.status=deriveStatus(r); return; }
     r._z=z0; r.u=z0?0:1; r.qty=z0?0:1;
     if(!m||!code){ r.status=deriveStatus(r); delete r._z; return; }
     var k=m+'|'+code; (groups[k]=groups[k]||[]).push(r);
