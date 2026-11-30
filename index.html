@@ -19520,6 +19520,9 @@ if(panel&&inp&&btn){
   /* ═══ 11.1) مايك عربي — مربوط بالإنبوت الظاهر فعلاً (v4.3 كان بيكتب في خانة قديمة)
      وكل رفض من المتصفح بقى له رسالة عربية تقول للمستخدم يعمل إيه. ═══ */
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  /* التليفون: التعرّف الصوتي غالبًا مش موجود لو الصفحة مفتوحة جوّه تطبيق (واتساب/فيسبوك) */
+  var isPhone=(function(){ try{ return (window.matchMedia&&matchMedia('(pointer:coarse)').matches)||navigator.maxTouchPoints>0; }catch(e){ return false; } })();
+  var inApp=/FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|Twitter|Snapchat|TikTok/i.test(navigator.userAgent||'');
   var oldMic=document.getElementById('ha-mic-v2'); if(oldMic) oldMic.remove();
   var mic=document.getElementById('ha-mic');
   if(!mic){
@@ -19528,7 +19531,7 @@ if(panel&&inp&&btn){
     mic.style.cssText='background:#21262d;border:1px solid #30363d;border-radius:10px;padding:0 12px;cursor:pointer;font-size:16px;color:#e6edf3;min-width:42px;line-height:34px';
     newBtn.parentNode.insertBefore(mic,newBtn);
   }
-  var rec=null, listening=false, micTimer=null;
+  var rec=null, listening=false, micTimer=null, startTimer=null;
   function micUI(on){ mic.textContent=on?'⏺':'🎙'; mic.style.background=on?'#f85149':'#21262d'; mic.style.color=on?'#fff':'#e6edf3'; }
   function micNote(txt){
     var b=bodyEl(); if(!b) return;
@@ -19536,16 +19539,22 @@ if(panel&&inp&&btn){
     d.style.cssText='font-size:12px;border:1px dashed #30363d';
     d.innerHTML=fmt(txt); b.appendChild(d); b.scrollTop=b.scrollHeight;
   }
-  function micStop(){ clearTimeout(micTimer); var was=listening; listening=false; micUI(false); try{ if(rec&&was) rec.stop(); }catch(e){} }
+  function micStop(){ clearTimeout(micTimer); clearTimeout(startTimer); var was=listening; listening=false; micUI(false); try{ if(rec&&was) rec.stop(); }catch(e){} }
+  /* رسالة واحدة بتقول السبب الحقيقي على التليفون (تطبيق جوّه تطبيق / صلاحية مقفولة) */
+  function openHint(){
+    if(inApp) return '🎙 **الصفحة مفتوحة من جوّه تطبيق** (واتساب / فيسبوك / إنستجرام)، والتطبيقات دي مش بتسمح للتعرّف على الصوت. اضغط **⋯** فوق يمين ← **فتح في المتصفح** (Chrome)، وبعدها اضغط 🎙 تاني.';
+    if(isPhone) return '🎙 **المتصفح مش فاتح المايك.** اضغط أيقونة 🔒 / ⚙ جنب العنوان ← **Permissions / الأذونات** ← **Microphone / الميكروفون** ← **Allow / سماح**، واتأكد إن تطبيق **Google** (خدمة التعرّف على الصوت) متاح على الجهاز.\n\nلو مفيش أيقونة: من إعدادات التليفون ← التطبيقات ← Chrome ← الأذونات ← الميكروفون ← سماح. وبعدها جرّب في **Chrome** أو **Safari**.';
+    return '🎙 **المايك مقفول من المتصفح.** اضغط أيقونة 🔒/🎛 جنب عنوان الموقع ← **Microphone** ← **Allow**، وبعدها اضغط 🎙 تاني.';
+  }
   function micErr(code){
-    clearTimeout(micTimer); listening=false; micUI(false);
+    clearTimeout(micTimer); clearTimeout(startTimer); listening=false; micUI(false);
     var c=String(code||'').toLowerCase();
-    if(/not-allowed|permission|denied/.test(c)) return micNote('🎙 **المايك مقفول من المتصفح.** اضغط أيقونة 🔒/🎛 جنب عنوان الموقع ← **Microphone** ← **Allow**، وبعدها اضغط 🎙 تاني.\n\n(لو مش لاقيها: Settings ← Privacy and security ← Site settings ← Microphone.)');
+    if(/not-allowed|permission|denied|service-not-allowed/.test(c)) return micNote(openHint());
     if(/audio-capture|notfound|devices/.test(c)) return micNote('🎙 **مفيش مايك متعرّف عليه** — وصّل مايك أو هيدست، وجرّب تاني.');
     if(/notreadable|busy|track/.test(c)) return micNote('🎙 **المايك مشغول بتطبيق تاني** (Zoom / Teams / …). اقفله وجرّب تاني.');
     if(/no-speech/.test(c)) return micNote('🎙 مسمعتش حاجة — قرّب من المايك واتكلم بعد ما الأيقونة تبقى ⏺.');
     if(/network/.test(c)) return micNote('🎙 التعرف على الصوت محتاج نت — اتأكد من الاتصال وجرّب تاني.');
-    if(/service-not-allowed|language-not-supported/.test(c)) return micNote('🎙 خدمة التعرف على الصوت مش متاحة على المتصفح ده — افتح الموقع في **Chrome** أو **Edge** (أو Safari على الآيفون).');
+    if(/language-not-supported/.test(c)) return micNote('🎙 خدمة التعرف على الصوت مش متاحة على المتصفح ده — افتح الموقع في **Chrome** أو **Edge** (أو Safari على الآيفون).');
     if(/aborted/.test(c)) return;
     micNote('🎙 معرفتش أبدأ التسجيل ('+esc(code||'unknown')+') — جرّب تاني، ولو كرر افتح الموقع في Chrome.');
   }
@@ -19554,7 +19563,7 @@ if(panel&&inp&&btn){
     if(rec) return true;
     try{ rec=new SR(); }catch(e){ return false; }
     rec.lang='ar-EG'; rec.continuous=false; rec.interimResults=true; rec.maxAlternatives=1;
-    rec.onstart=function(){ listening=true; micUI(true); };
+    rec.onstart=function(){ clearTimeout(startTimer); listening=true; micUI(true); };
     rec.onresult=function(e){
       var fin='', itr='';
       for(var i=(e&&e.resultIndex)||0;i<(e&&e.results?e.results.length:0);i++){
@@ -19573,7 +19582,9 @@ if(panel&&inp&&btn){
     return true;
   }
   mic.onclick=function(){
-    if(!micReady()) return micNote('🎙 **المتصفح ده مش بيدعم التسجيل بالصوت.** Firefox مش بيدعمها — افتح الموقع في **Chrome** أو **Edge**، أو استخدم مايك الكيبورد (Win+H).');
+    if(!micReady()) return micNote(inApp||isPhone
+      ? openHint()
+      : '🎙 **المتصفح ده مش بيدعم التسجيل بالصوت.** Firefox مش بيدعمها — افتح الموقع في **Chrome** أو **Edge**، أو استخدم مايك الكيبورد (Win+H).');
     if(listening){ micStop(); return; }
     try{ rec.start(); }
     catch(e){
@@ -19585,7 +19596,24 @@ if(panel&&inp&&btn){
     micUI(true);
     clearTimeout(micTimer);
     micTimer=setTimeout(function(){ if(listening) micStop(); },15000);
+    /* لو المتصفح سكت خالص (مفيش onstart ولا خطأ) نقول للمستخدم السبب بدل ما يفضل مستني */
+    clearTimeout(startTimer);
+    startTimer=setTimeout(function(){ if(!listening && rec){ try{ rec.abort(); }catch(e){} micNote(openHint()); } },6000);
   };
+
+  /* كيبورد التليفون بيغطّي خانة الكتابة والمايك — نرفع اللوحة فوق الكيبورد */
+  (function(){
+    var pn=document.getElementById('hac-agent-panel'), vv=window.visualViewport;
+    if(!pn||!vv) return;
+    function fit(){
+      if(!pn.classList.contains('open')||window.innerWidth>860){ pn.style.bottom=''; pn.style.height=''; return; }
+      var kb=Math.max(0, Math.round(window.innerHeight-vv.height-(vv.offsetTop||0)));
+      pn.style.bottom=kb+'px';
+      pn.style.height=Math.max(260, Math.round(vv.height)-8)+'px';
+    }
+    vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit);
+    var fb2=document.getElementById('hac-agent-fab'); if(fb2) fb2.addEventListener('click',function(){ setTimeout(fit,400); });
+  })();
   paintMode();
 
   /* أول رسالة: تذكير بالمحادثة اللي كانت مفتوحة */
@@ -19605,7 +19633,7 @@ if(panel&&inp&&btn){
 
 /* ══════════ 12) API عام + تشغيل التهيئة في الخلفية ══════════ */
 window.HAC_LLM={
-  version:'4.4',
+  version:'4.5',
   mode:function(){ return MODE; },
   setMode:setMode,
   status:function(){ return { state:LLM.state, model:LLM.modelName, error:LLM.error?String(LLM.error.message||LLM.error):null, tools:Object.keys(PARAMS).length, stream:STREAM_OK }; },
@@ -19620,7 +19648,7 @@ window.HAC_LLM={
   model:function(){ return { current:LLM.modelName, list:CFG.models, switchTo:async function(n){ if(CFG.models.indexOf(n)<0) throw new Error('موديل غير معروف: '+n); var m=makeModel(LLM.aiMod,LLM.ai,n); await m.countTokens('اختبار'); LLM.model=m; LLM.modelName=n; CHAT=null; try{ localStorage.setItem(MKEY,n); }catch(e){} return n; } }; }
 };
 if(window.__HAC_BLOCKED!==true) ensureInit().then(function(ok){ if(!ok && acBroken()) showAppCheckCard(); }); /* بيبدأ لوحده في الخلفية */
-console.log('%c🤖 HAC AI Agent v4.4 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations · streaming · parallel tools · persistent chat','color:#3fb950;font-weight:bold');
+console.log('%c🤖 HAC AI Agent v4.5 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations · streaming · parallel tools · persistent chat','color:#3fb950;font-weight:bold');
 })();
 </script>
 
@@ -19750,6 +19778,23 @@ console.log('%c🤖 HAC AI Agent v4.4 (LLM layer) loaded — '+Object.keys(PARAM
   #page-masterrental #mr-body>div:first-child>span{display:none !important}
   /* زرار الـ AI العايم ما يغطيش البار السفلي */
   #hac-agent-fab{bottom:calc(74px + env(safe-area-inset-bottom)) !important;left:10px !important;width:46px !important;height:46px !important;font-size:22px !important;opacity:.92}
+
+  /* ── شات الوكيل على التليفون: لوحة كاملة العرض وفوق البار السفلي ── */
+  #hac-agent-panel{left:0 !important;right:0 !important;bottom:0 !important;width:100% !important;
+    height:calc(100dvh - 8px) !important;max-height:none !important;border-radius:16px 16px 0 0 !important;
+    border-left:0 !important;border-right:0 !important;border-bottom:0 !important;z-index:100000 !important}
+  #hac-agent-panel .ha-body{padding:10px 12px !important;-webkit-overflow-scrolling:touch}
+  #hac-agent-panel .ha-msg{max-width:96%;font-size:13.5px}
+  #hac-agent-panel .ha-chips{flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:6px 10px !important}
+  #hac-agent-panel .ha-chips::-webkit-scrollbar{display:none}
+  #hac-agent-panel .ha-chip{flex:0 0 auto}
+  #hac-agent-panel .ha-input{padding:8px 10px calc(8px + env(safe-area-inset-bottom)) !important;gap:6px !important;align-items:center}
+  #hac-agent-panel .ha-input input{min-width:0 !important;width:100% !important;padding:10px 11px !important}
+  #hac-agent-panel .ha-input button{flex:0 0 auto !important;padding:0 14px !important;min-height:44px}
+  /* المايك هدف لمس مريح ومش بيتزحلق برة الشاشة */
+  #hac-agent-panel #ha-mic{flex:0 0 48px !important;width:48px !important;min-width:48px !important;height:44px !important;
+    padding:0 !important;line-height:1 !important;font-size:20px !important;border-radius:12px !important}
 }
 </style>
 </body>
