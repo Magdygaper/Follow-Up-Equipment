@@ -18626,7 +18626,8 @@ console.log('%c🚀 HAC AI Agent upgraded to v2.0 — '+Object.keys(T).length+' 
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     🤖 HAC AI AGENT v4.2 — LLM Brain (Firebase AI Logic / Gemini)
+     🤖 HAC AI AGENT v4.3 — LLM Brain (Firebase AI Logic / Gemini)
+     (v4.3 = سرعة: streaming حقيقي + تنقل فوري عند الازدحام من غير إعادات)
      ═══════════════════════════════════════════════════════════════════════════
      طبقة الذكاء الاصطناعي بتاعة الـ Agent اللي جوه سيستم HAC · PMV.
      الـ 33 أداة الموجودة أصلاً هي "الإيدين"، والموديل (Gemini) هو "المخ".
@@ -18690,7 +18691,7 @@ var CFG={
   maxOutputTokens:8192,             /* ردود أطول من غير قطع */
   temperature:0.25,
   stream:true,                      /* الرد بيظهر حرف بحرف */
-  retries:2,                        /* محاولات إعادة على أخطاء الشبكة/quota */
+  retries:1,                        /* إعادة واحدة على أخطاء الشبكة — الازدحام بيتعالج بالتنقل مش بالإعادة */
   appcheckDebug:true,               /* وضع التجربة: توكن ديباج ثابت + كارت شرح جوه الشات */
   appcheckDebugToken:'',            /* اختياري: UUID ثابت هنا لو عايز نفس التوكن على كل الأجهزة */
   appcheckSiteKey:''                /* للإنتاج: reCAPTCHA v3 site key هنا وخلي appcheckDebug = false */
@@ -18706,6 +18707,8 @@ function isAdminUser(){ try{ if(typeof isAdminNow==='function') return !!isAdmin
 var YES3=/^(نفذ|yes|y|تمام|اوك|ok|أكد|اكيد|confirm)/, NO3=/^(لأ|لا|no|cancel|الغ)/;
 function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
 function transient(e){
+  /* ازدحام الموديل مش مشكلة شبكة: التنقل على البديل أسرع بكتير من إعادة المحاولة */
+  if(typeof modelBusy==='function' && modelBusy(e)) return false;
   var s=String((e&&(e.message||e.code||e.name))||e||'').toLowerCase();
   return /network|failed to fetch|offline|timeout|unavailable|internal|aborted|429|quota|resource-exhausted|500|502|503/.test(s);
 }
@@ -18995,7 +18998,7 @@ function showAppCheckCard(){
 
 /* ══════════ 5) تهيئة Firebase AI Logic (lazy — عند أول استخدام) ══════════ */
 var LLM={ state:'idle', model:null, modelName:null, error:null, ai:null, aiMod:null, tools:null, sys:'' };
-var INIT_PROMISE=null, CHAT=null, TCACHE={}, STREAM_OK=true;
+var INIT_PROMISE=null, CHAT=null, TCACHE={}, STREAM_OK=true, DEAD={};
 
 function ensureInit(){
   if(LLM.state==='ready') return Promise.resolve(true);
@@ -19032,11 +19035,10 @@ async function failoverModel(tried){
   var order=modelOrder();
   for(var i=0;i<order.length;i++){
     var cand=order[i];
-    if(cand===LLM.modelName||tried.indexOf(cand)>=0) continue;
+    if(cand===LLM.modelName||tried.indexOf(cand)>=0||DEAD[cand]) continue;
     try{
       var m=makeModel(LLM.aiMod,LLM.ai,cand);
-      await m.countTokens('اختبار');
-      LLM.model=m; LLM.modelName=cand; CHAT=null;
+      LLM.model=m; LLM.modelName=cand; CHAT=null; /* من غير probe: التنقل لازم يبقى فوري */
       try{ localStorage.setItem(MKEY,cand); }catch(e){}
       console.log('%c[HAC-LLM] اتنقل تلقائيًا على الموديل '+cand,'color:#f0a500');
       return cand;
@@ -19079,9 +19081,13 @@ async function initLLM(){
       await model.countTokens('اختبار'); /* probe رخيص: بيتأكد إن الموديل موجود وإن الـ APIs مفعلة */
       LLM.model=model; LLM.modelName=order[i]; CHAT=null;
       try{ localStorage.setItem(MKEY,order[i]); }catch(e){}
-      console.log('%c🤖 HAC AI Agent v4.2 (LLM) ready — '+LLM.modelName,'color:#3fb950;font-weight:bold');
+      console.log('%c🤖 HAC AI Agent v4.3 (LLM) ready — '+LLM.modelName,'color:#3fb950;font-weight:bold');
       return true;
-    }catch(e){ lastErr=e; console.warn('[HAC-LLM] model '+order[i]+' failed:',e&&e.message); }
+    }catch(e){
+      lastErr=e;
+      if(!transient(e)) DEAD[order[i]]=true; /* موديل مش موجود/مش متاح — متجربوش تاني في التنقل */
+      console.warn('[HAC-LLM] model '+order[i]+' failed:',e&&e.message);
+    }
   }
   LLM.error=lastErr;
   return false;
@@ -19172,11 +19178,18 @@ function tailParts(p,note){
   return out;
 }
 
+/* sendMessage بيرجع غلاف {response}، والـ streaming بيرجع الرد نفسه —
+   الدالة دي بتختار الشكل الصح عشان الرد ميتحوّلش لـ "…" */
+function pickResp(r){
+  if(r&&r.response&&(typeof r.response.functionCalls==='function'||typeof r.response.text==='function')) return r.response;
+  return r||{};
+}
 async function runLoop(chat,result,roundsLeft){
   var rounds=(typeof roundsLeft==='number')?roundsLeft:CFG.maxToolRounds;
   while(true){
-    var calls=[]; try{ calls=result.response.functionCalls()||[]; }catch(e){}
-    var txt=''; try{ txt=result.response.text()||''; }catch(e){}
+    var R=pickResp(result);
+    var calls=[]; try{ calls=(typeof R.functionCalls==='function')?(R.functionCalls()||[]):[]; }catch(e){}
+    var txt=''; try{ txt=(typeof R.text==='function')?(R.text()||''):''; }catch(e){}
     if(!calls.length){ toolStatusClear(); return {text:txt||'…'}; }
     if(rounds--<=0){
       toolStatusClear();
@@ -19203,15 +19216,21 @@ async function runLoop(chat,result,roundsLeft){
   }
 }
 
-/* إرسال مع streaming (بيظهر الرد حرف بحرف) ومع fallback لو مش مدعوم */
+/* إرسال مع streaming (بيظهر الرد حرف بحرف)
+   ملاحظة مهمة: sendMessageStream بترجع Promise — لازم await قبل قراءة .stream،
+   وإلا بنقع في الـ fallback ونستنى الرد كامل (وده كان سبب البطء). */
 async function sendStream(chat,msg,onDelta){
-  var r=chat.sendMessageStream(msg);
-  if(!r||typeof r!=='object'||!r.response) throw new Error('stream-unsupported');
-  if(r.stream&&typeof r.stream[Symbol.asyncIterator]==='function'){
-    for await (var chunk of r.stream){
+  var r=await chat.sendMessageStream(msg);
+  if(!r||!r.response) throw new Error('stream-unsupported');
+  var st=r.stream;
+  if(st&&typeof st[Symbol.asyncIterator]==='function'){
+    for await (var chunk of st){
       var d=''; try{ d=chunk.text()||''; }catch(e){ d=''; }
       if(d) onDelta(d);
     }
+  }else{
+    STREAM_OK=false; /* نسخة الـ SDK مش بتدي ستريم — نستنى الرد كامل المرة الجاية */
+    console.warn('[HAC-LLM] streaming غير متاح في نسخة الـ SDK دي');
   }
   return await r.response;
 }
@@ -19223,31 +19242,53 @@ async function llmTurn(text,tried){
   var chat=getChat();
   TCACHE={};
   var payload='[سياق النظام — مش جزء من سؤال المستخدم: '+ctxLine()+']\n\n'+text;
-  var live=null, liveText='';
-  function onDelta(d){
-    liveText+=d;
+  var live=null, liveText='', paintT=0, paintPend=null;
+  function paintLive(){
+    paintPend=null;
     var b=bodyEl(); if(!b) return;
-    if(!live){ live=document.createElement('div'); live.className='ha-msg bot'; b.appendChild(live); }
+    if(!live){
+      var tpEl=document.querySelector('#ha-body .ha-typing');
+      if(tpEl&&tpEl.parentNode) tpEl.parentNode.remove(); /* النقط خلص دورها */
+      live=document.createElement('div'); live.className='ha-msg bot'; b.appendChild(live);
+    }
     live.innerHTML=fmt(liveText);
     b.scrollTop=b.scrollHeight;
+  }
+  /* الرسم كل ~70ms بدل كل حرف: fmt على نص طويل كان بيبطّأ العرض */
+  function onDelta(d){
+    liveText+=d;
+    var now=Date.now();
+    if(now-paintT>=70){ paintT=now; paintLive(); }
+    else if(!paintPend){ paintPend=setTimeout(function(){ paintT=Date.now(); paintLive(); },70); }
+  }
+  function stopLive(){
+    if(paintPend){ clearTimeout(paintPend); paintPend=null; }
+    if(live){ live.remove(); live=null; }
   }
   try{
     var result=null;
     if(CFG.stream && STREAM_OK){
       try{ result=await sendStream(chat,payload,onDelta); }
-      catch(e){ STREAM_OK=false; console.warn('[HAC-LLM] streaming off:',(e&&e.message)||e); }
+      catch(e){
+        /* ازدحام أو App Check: مفيش فايدة من إعادة الإرسال من غير streaming — نسيب الـ failover يتصرف */
+        if(modelBusy(e)||isACErr(e)) throw e;
+        STREAM_OK=false; console.warn('[HAC-LLM] streaming off:',(e&&e.message)||e);
+      }
     }
     if(!result) result=await withRetry(function(){ return chat.sendMessage(payload); });
     var out=await runLoop(chat,result,CFG.maxToolRounds);
     saveHistory();
     var finalText=String((out&&out.text)||'');
     if(live){
-      if(finalText.trim() && finalText.trim()===liveText.trim()) return {text:finalText, shown:true};
-      live.remove();
+      if(finalText.trim() && finalText.trim()===liveText.trim()){
+        if(paintPend){ clearTimeout(paintPend); paintPend=null; }
+        return {text:finalText, shown:true};
+      }
+      stopLive();
     }
     return out;
   }catch(e){
-    if(live) live.remove();
+    stopLive();
     toolStatusClear();
     saveHistory();
     /* ازدحام على الموديل نفسه: بننقل على بديل ونعيد نفس السؤال بدل ما نوقف */
@@ -19493,7 +19534,7 @@ if(panel&&inp&&btn){
 
 /* ══════════ 12) API عام + تشغيل التهيئة في الخلفية ══════════ */
 window.HAC_LLM={
-  version:'4.2',
+  version:'4.3',
   mode:function(){ return MODE; },
   setMode:setMode,
   status:function(){ return { state:LLM.state, model:LLM.modelName, error:LLM.error?String(LLM.error.message||LLM.error):null, tools:Object.keys(PARAMS).length, stream:STREAM_OK }; },
@@ -19508,7 +19549,7 @@ window.HAC_LLM={
   model:function(){ return { current:LLM.modelName, list:CFG.models, switchTo:async function(n){ if(CFG.models.indexOf(n)<0) throw new Error('موديل غير معروف: '+n); var m=makeModel(LLM.aiMod,LLM.ai,n); await m.countTokens('اختبار'); LLM.model=m; LLM.modelName=n; CHAT=null; try{ localStorage.setItem(MKEY,n); }catch(e){} return n; } }; }
 };
 if(window.__HAC_BLOCKED!==true) ensureInit().then(function(ok){ if(!ok && acBroken()) showAppCheckCard(); }); /* بيبدأ لوحده في الخلفية */
-console.log('%c🤖 HAC AI Agent v4.2 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations · streaming · parallel tools · persistent chat','color:#3fb950;font-weight:bold');
+console.log('%c🤖 HAC AI Agent v4.3 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations · streaming · parallel tools · persistent chat','color:#3fb950;font-weight:bold');
 })();
 </script>
 
