@@ -12962,8 +12962,172 @@ window.__cmpx={state:CMP,filter:cmpApplyFilters,months:allMonths,ods:allODs,
   projTable:function(){ return buildProjTable(filterOwned(getOwned()),filterRental(getRental())); },
   monthTable:function(){ return buildMonthData(filterOwned(getOwned()),filterRental(getRental())); },
   stats:function(o,r){ return {oU:oUnits(o),oC:oCost(o),oL:oLost(o),oSbU:oSbUnits(o),oSbD:oSbDays(o),oOT:oOT(o),oF:oFuel(o),rU:rUnits(r),rC:rCost(r),rOT:rOT(r),rD:rDeduct(r),rF:rFuel(r)}; }};
+/* ═══ Total Comparison (Excel) — بنفس شكل شيت «Total Comparison Between Owned and Rented Equipment»:
+   S.N / Project Name / Operation Director / Qty / % of Total Eq / Total Cost / % of Total Cost /
+   Avg of Utilization / Total Fuel — لكل جانب (Owned + Rented) + أعمدة الإجماليات + صف Total.
+   التنسيق أنضف من الشيت: ترويسة مدموجة، شريط KPI، لون لكل جانب، Data Bars، وتثبيت وفلاتر. ═══ */
+window.cmpTotalXlsx=function(){
+  var EJ=window.ExcelJS;
+  if(!EJ){ if(typeof toast==='function') toast('Excel library did not load','error'); return; }
+  var owned=filterOwned(getOwned()), rental=filterRental(getRental());
+  if(!owned.length&&!rental.length){ if(typeof toast==='function') toast('Nothing to export','error'); return; }
+
+  /* ① تجميع على مستوى المشروع (نفس منطق buildProjTable) + قياسات الاستهلاك لكل جانب */
+  var G={};
+  function slot(name){
+    var k=projKey(name); if(!k) return null;
+    if(!G[k]) G[k]={name:String(name||'').trim(),ods:{},oU:0,oC:0,oF:0,rU:0,rC:0,rF:0,oUt:[],rUt:[]};
+    return G[k];
+  }
+  owned.forEach(function(r){
+    var g=slot(r.project); if(!g) return;
+    var q=toN(r.qty); if(q>0) g.oU+=q;
+    g.oC+=toN(r.totalCost); g.oF+=toN(r.totalFuel);
+    if(r.od&&String(r.od).trim()) g.ods[String(r.od).trim()]=1;
+    if(r.utl!==null&&r.utl!==undefined&&r.utl!==''){ var n=toN(r.utl); g.oUt.push(n&&n<=1.5?n*100:n); }
+  });
+  rental.forEach(function(r){
+    var g=slot(r.project); if(!g) return;
+    var q=toN(r.qty); if(q>0) g.rU+=q;
+    g.rC+=toN(r.totalPrice); g.rF+=toN(r.fuel);
+    if(r.od&&String(r.od).trim()) g.ods[String(r.od).trim()]=1;
+    if(r.util!==null&&r.util!==undefined&&r.util!=='') g.rUt.push(toN(r.util));
+  });
+  function mean(a){ return (a&&a.length)? a.reduce(function(x,y){return x+y;},0)/a.length : null; }
+  var rows=Object.keys(G).map(function(k){
+    var g=G[k], oUa=mean(g.oUt), rUa=mean(g.rUt);
+    return {name:g.name, od:Object.keys(g.ods).sort().join(' / '), oU:g.oU, rU:g.rU, oC:g.oC, rC:g.rC,
+      oF:g.oF, rF:g.rF, oUa:oUa, rUa:rUa, tU:g.oU+g.rU, tC:g.oC+g.rC, tF:g.oF+g.rF, ua:mean(g.oUt.concat(g.rUt))};
+  }).sort(function(a,b){ return (b.tC-a.tC)||(b.tU-a.tU); });
+
+  var T={oU:0,rU:0,oC:0,rC:0,oF:0,rF:0,oUt:[],rUt:[]};
+  rows.forEach(function(r){ T.oU+=r.oU; T.rU+=r.rU; T.oC+=r.oC; T.rC+=r.rC; T.oF+=r.oF; T.rF+=r.rF; });
+  Object.keys(G).forEach(function(k){ G[k].oUt.forEach(function(v){ T.oUt.push(v); }); G[k].rUt.forEach(function(v){ T.rUt.push(v); }); });
+  T.tU=T.oU+T.rU; T.tC=T.oC+T.rC; T.tF=T.oF+T.rF;
+  T.pO=T.tU?T.oU/T.tU:0; T.pR=T.tU?T.rU/T.tU:0; T.cO=T.tC?T.oC/T.tC:0; T.cR=T.tC?T.rC/T.tC:0;
+  T.oUa=mean(T.oUt); T.rUa=mean(T.rUt); T.ua=mean(T.oUt.concat(T.rUt));
+
+  var num=function(v){ return Number(v||0).toLocaleString('en-US',{maximumFractionDigits:0}); };
+  var money=function(v){ v=Number(v||0); return v>=1e6?('EGP '+(v/1e6).toFixed(2)+'M'):('EGP '+num(v)); };
+  function monthName(m){ try{ var d=new Date(String(m).slice(0,7)+'-01'); return d.toLocaleString('en',{month:'long',year:'numeric'}); }catch(e){ return String(m||''); } }
+  var scope=[];
+  if(CMP.month&&CMP.month!=='all') scope.push(monthName(CMP.month));
+  if(CMP.od&&CMP.od!=='all') scope.push('O.D: '+CMP.od);
+  if(CMP.projectSearch) scope.push('Project: '+CMP.projectSearch);
+  var monthLine=(scope.length?scope.join('  ·  '):'All Months')+'  ·  Master Owned vs Master Rental';
+  var kpiLine='Projects: '+num(rows.length)+'   |   Total EQ: '+num(T.tU)
+    +'   |   Owned '+Math.round(T.pO*100)+'% / Rented '+Math.round(T.pR*100)+'%'
+    +'   |   Total Cost: '+money(T.tC)+'   |   Total Fuel: '+num(T.tF)+' L'
+    +'   |   Avg Utilization: '+(T.ua===null?'—':T.ua.toFixed(1)+'%');
+
+  var NAVY='FF0D1B2E', AMBER='FFF0A500', GD='FF1B6B3A', BL='FF1F4E79',
+      G_BG='FFE9F5EC', B_BG='FFE8F1FB', T_BG='FFFDF2D8', CREAM='FFFFF8E6', HEAD_BG='FFF3F4F6', BAND='FFF7F9FC',
+      thin={style:'thin',color:{argb:'FFE3E7ED'}};
+  var wb=new EJ.Workbook(); wb.creator='HAC · PMV'; wb.created=new Date();
+  var ws=wb.addWorksheet('Total Comparison',{
+    views:[{state:'frozen',xSplit:3,ySplit:5}], properties:{tabColor:{argb:NAVY}},
+    pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2}}});
+  function put(r,c,v,o){
+    o=o||{}; var x=ws.getCell(r,c);
+    if(v!==undefined&&v!==null) x.value=v;
+    x.font={name:'Calibri',size:o.sz||10,bold:!!o.b,italic:!!o.it,color:{argb:o.fg||'FF1B1F24'}};
+    if(o.bg) x.fill={type:'pattern',pattern:'solid',fgColor:{argb:o.bg}};
+    if(o.al) x.alignment=o.al;
+    if(o.nf) x.numFmt=o.nf;
+    if(o.bd!==false) x.border=o.bd||{bottom:thin};
+    return x;
+  }
+  var mid=function(h){ return {horizontal:h,vertical:'middle',wrapText:true}; };
+
+  /* ② ترويسة الشركة والعنوان (بدل تكرار نفس السطر 19 مرة زي الشيت الأصلي) */
+  ws.mergeCells('A1:C2'); put(1,1,'H A CONSTRUCTION',{b:1,sz:15,fg:NAVY,bg:HEAD_BG,al:mid('center'),bd:{}});
+  ws.mergeCells('A3:C3'); put(3,1,'Support Division — PMV Department',{sz:9,fg:'FF5D6670',bg:HEAD_BG,al:mid('center'),bd:{bottom:{style:'medium',color:{argb:AMBER}}}});
+  ws.mergeCells('D1:S1'); put(1,4,'Total Comparison Between Owned and Rented Equipment',{b:1,sz:16,fg:NAVY,al:mid('left'),bd:{}});
+  ws.mergeCells('D2:S2'); put(2,4,monthLine,{b:1,sz:12,fg:'FF8A5A00',bg:CREAM,al:mid('left'),bd:{}});
+  ws.mergeCells('D3:S3'); put(3,4,kpiLine,{sz:9.5,b:1,fg:NAVY,bg:CREAM,al:mid('left'),bd:{bottom:{style:'medium',color:{argb:AMBER}}}});
+  ws.getRow(1).height=26; ws.getRow(2).height=20; ws.getRow(3).height=22;
+
+  /* ③ رأس الجدول: صف مجموعات + صف Owned / Rented */
+  var NAV_H={b:1,sz:9.5,fg:'FFFFFFFF',bg:NAVY,al:mid('center'),bd:{bottom:{style:'thin',color:{argb:AMBER}}}};
+  function vhead(c,txt){ ws.mergeCells(4,c,5,c); put(4,c,txt,NAV_H); }
+  function ghead(c1,c2,txt){ ws.mergeCells(4,c1,4,c2); put(4,c1,txt,NAV_H); }
+  vhead(1,'S.N'); vhead(2,'Project Name'); vhead(3,'Operation Director');
+  ghead(4,5,'Qty'); ghead(6,7,'% of Total Eq'); ghead(8,9,'Total Cost (EGP)');
+  ghead(10,11,'% of Total Cost'); ghead(12,13,'Avg of Utilization'); ghead(14,15,'Total Fuel / L');
+  vhead(16,'Total EQ'); vhead(17,'Total Cost'); vhead(18,'Avg of Utilization'); vhead(19,'Total Fuel');
+  function sub(c,txt,bg,fg){ put(5,c,txt,{b:1,sz:9,fg:fg,bg:bg,al:mid('center'),bd:{bottom:{style:'medium',color:{argb:AMBER}}}}); }
+  [[4,'Owned',G_BG,GD],[5,'Rented',B_BG,BL],[6,'Owned',G_BG,GD],[7,'Rented',B_BG,BL],
+   [8,'Owned',G_BG,GD],[9,'Rented',B_BG,BL],[10,'Owned',G_BG,GD],[11,'Rented',B_BG,BL],
+   [12,'Owned',G_BG,GD],[13,'Rented',B_BG,BL],[14,'Owned',G_BG,GD],[15,'Rented',B_BG,BL]].forEach(function(x){ sub(x[0],x[1],x[2],x[3]); });
+  ws.getRow(4).height=22; ws.getRow(5).height=20;
+
+  /* ④ صفوف المشاريع */
+  var ROW0=6;
+  rows.forEach(function(r,i){
+    var rr=ROW0+i, band=i%2?BAND:undefined;
+    var pO=r.tU?r.oU/r.tU:null, pR=r.tU?r.rU/r.tU:null;
+    var cO=r.tC?r.oC/r.tC:null, cR=r.tC?r.rC/r.tC:null;
+    put(rr,1,i+1,{fg:'FF7D8590',al:mid('center'),bg:band});
+    put(rr,2,r.name,{al:mid('left'),bg:band});
+    put(rr,3,r.od||'—',{fg:'FF5D6670',sz:9.5,al:mid('left'),bg:band});
+    put(rr,4,r.oU||null,{nf:'#,##0',al:mid('right'),bg:G_BG});
+    put(rr,5,r.rU||null,{nf:'#,##0',al:mid('right'),bg:B_BG});
+    put(rr,6,pO,{nf:'0.0%',al:mid('center'),bg:G_BG});
+    put(rr,7,pR,{nf:'0.0%',al:mid('center'),bg:B_BG});
+    put(rr,8,r.oC||null,{nf:'#,##0',al:mid('right'),bg:G_BG});
+    put(rr,9,r.rC||null,{nf:'#,##0',al:mid('right'),bg:B_BG});
+    put(rr,10,cO,{nf:'0.0%',al:mid('center'),bg:G_BG});
+    put(rr,11,cR,{nf:'0.0%',al:mid('center'),bg:B_BG});
+    put(rr,12,r.oUa,{nf:'0.0"%"',al:mid('center'),bg:G_BG});
+    put(rr,13,r.rUa,{nf:'0.0"%"',al:mid('center'),bg:B_BG});
+    put(rr,14,r.oF||null,{nf:'#,##0',al:mid('right'),bg:G_BG});
+    put(rr,15,r.rF||null,{nf:'#,##0',al:mid('right'),bg:B_BG});
+    put(rr,16,r.tU||null,{nf:'#,##0',al:mid('right'),b:1,bg:band});
+    put(rr,17,r.tC||null,{nf:'#,##0',al:mid('right'),b:1,bg:band});
+    put(rr,18,r.ua,{nf:'0.0"%"',al:mid('center'),b:1,bg:band});
+    put(rr,19,r.tF||null,{nf:'#,##0',al:mid('right'),bg:band});
+  });
+
+  /* ⑤ صف الإجمالي */
+  var TR=ROW0+rows.length, TB='FFF4F4F4', topBd={top:{style:'medium',color:{argb:AMBER}}};
+  ws.mergeCells(TR,1,TR,3);
+  put(TR,1,'TOTAL — '+num(rows.length)+' projects',{b:1,sz:10,fg:NAVY,bg:TB,al:mid('center'),bd:topBd});
+  [[4,T.oU,'#,##0'],[5,T.rU,'#,##0'],[6,T.pO,'0.0%'],[7,T.pR,'0.0%'],
+   [8,T.oC,'#,##0'],[9,T.rC,'#,##0'],[10,T.cO,'0.0%'],[11,T.cR,'0.0%'],
+   [12,T.oUa,'0.0"%"'],[13,T.rUa,'0.0"%"'],[14,T.oF,'#,##0'],[15,T.rF,'#,##0'],
+   [16,T.tU,'#,##0'],[17,T.tC,'#,##0'],[18,T.ua,'0.0"%"'],[19,T.tF,'#,##0']].forEach(function(x){
+    put(TR,x[0],x[1],{b:1,sz:10,fg:NAVY,bg:TB,nf:x[2],al:mid(x[2]==='0.0%'||x[2]==='0.0"%"'?'center':'right'),bd:topBd});
+  });
+
+  /* ⑥ عرض الأعمدة + فلاتر + تلوين تلقائي للأرقام الكبيرة */
+  ws.columns=[{width:6},{width:34},{width:26},{width:9},{width:9},{width:8},{width:8},{width:14},{width:14},
+    {width:9},{width:9},{width:10},{width:10},{width:11},{width:11},{width:9},{width:14},{width:11},{width:10}];
+  try{ ws.pageSetup.printTitlesRow='1:5'; }catch(e){}
+  try{
+    var last=ROW0+rows.length-1;
+    ws.addConditionalFormatting({ref:'P'+ROW0+':P'+last,rules:[{type:'dataBar',cfvo:[{type:'min'},{type:'max'}],color:{argb:'FFF0A500'}}]});
+    ws.addConditionalFormatting({ref:'Q'+ROW0+':Q'+last,rules:[{type:'dataBar',cfvo:[{type:'min'},{type:'max'}],color:{argb:'FF58A6FF'}}]});
+  }catch(e){}
+
+  /* ⑦ ملاحظة أسفل الشيت */
+  var NR=TR+2;
+  ws.mergeCells(NR,1,NR,19);
+  put(NR,1,'Generated '+new Date().toLocaleString()+'  ·  Master Owned vs Master Rental (Fleet Comparison)  ·  % of Total Eq and % of Total Cost = the share of Owned / Rented inside each project  ·  Utilization is the average of the units on each side',
+    {sz:8.5,it:1,fg:'FF7D8590',al:mid('left'),bd:false});
+
+  var d=new Date(), p2=function(n){ return n<10?'0'+n:''+n; };
+  var fname='Total_Comparison_Owned_vs_Rental_'+d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'.xlsx';
+  wb.xlsx.writeBuffer().then(function(buf){
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=fname; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  }).catch(function(e){ if(typeof toast==='function') toast('Excel export failed: '+((e&&e.message)||e),'error'); });
+};
+
 /* Project-level Rental vs Owned table (follows the month / O.D / project-search filters) -> PDF or Excel */
 window.cmpExport=function(kind){
+  if(kind==='xlsx'){ return window.cmpTotalXlsx(); }
   var owned=filterOwned(getOwned()),rental=filterRental(getRental());
   var rows=buildProjTable(owned,rental);
   if(!rows.length){ if(typeof toast==='function')toast('Nothing to export','error'); return; }
