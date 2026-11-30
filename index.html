@@ -18626,44 +18626,52 @@ console.log('%c🚀 HAC AI Agent upgraded to v2.0 — '+Object.keys(T).length+' 
 </script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     🤖 HAC AI AGENT v3.0 — LLM Brain (Firebase AI Logic / Gemini)
+     🤖 HAC AI AGENT v4.2 — LLM Brain (Firebase AI Logic / Gemini)
      ═══════════════════════════════════════════════════════════════════════════
-     ده الكود الكامل لطبقة الذكاء الاصطناعي بتاعة الـ Agent اللي جوه سيستم
-     HAC · PMV — بيخلي الـ Agent يفهم بالعامية زي Muse بالظبط، ويستخدم
-     الـ 33 أداة الموجودة أصلاً كـ "إيدين"، والموديل (Gemini) هو "المخ".
+     طبقة الذكاء الاصطناعي بتاعة الـ Agent اللي جوه سيستم HAC · PMV.
+     الـ 33 أداة الموجودة أصلاً هي "الإيدين"، والموديل (Gemini) هو "المخ".
 
-     📋 فين يتلصق؟
+     📋 فين مكانها؟
        في ملف index.html، بعد بلوك الـ Agent v2.0 وقبل </body> مباشرة.
-       دور على السطر ده:  A.version='2.0';
-       والصق البلوك ده كله بعد أول </script> اللي بعده.
-       (التفاصيل بالظبط في ملف PLACEMENT-GUIDE.md اللي جنب الملف ده)
 
-     ⚙️ الإعدادات — غيّر من قسم CFG تحت بس:
-       - sdkVersion : إصدار Firebase JS SDK (متأكد منه بتاريخ 2026-11-28)
-       - models     : الموديل الأول هو الأساسي، والتاني بديل لو الأول مش متاح
-       - appcheckDebug = true : وضع التجربة — توكن ديباج بيظهر في الـ Console
-       - appcheckSiteKey : للإنتاج — حط reCAPTCHA v3 site key وخلي اللي فوق false
+     ⚙️ الإعدادات — من قسم CFG جوه البلوك بس:
+       - sdkVersion : إصدار Firebase JS SDK
+       - models     : ترتيب الموديلات — الأول أساسي والباقي بدائل أوتوماتيك
+       - maxToolRounds / maxToolChars / maxToolTokens / temperature
+       - stream     : true = الرد بيظهر حرف بحرف (streaming)
+       - appcheckDebug : true = توكن ديباج ثابت (بيتسجّل مرة في الـ Console)
+       - appcheckDebugToken : اختياري — UUID ثابت عشان نفس التوكن يشتغل على كل الأجهزة
+       - appcheckSiteKey : reCAPTCHA v3 site key للإنتاج (بدل الديباج)
 
-     🔒 مفيش أي API key أو secret في الكود ده خالص.
-     الكود بيستخدم نفس إعدادات Firebase اللي في الصفحة (mainConfig) وبيعمل
-     App تاني باسم 'hac-ai' من نفس الإعدادات — من غير ما يلمس الـ App الأصلي
-     بتاع compat (v10.12.2) اللي السيستم شغال عليه.
+     🔒 مفيش أي API key أو secret في الكود ده. بيستخدم نفس إعدادات Firebase
+     اللي في الصفحة (mainConfig) وبيعمل App تاني باسم 'hac-ai' من غير ما
+     يلمس الـ App الأصلي بتاع compat اللي السيستم شغال عليه.
 
-     ✅ اللي الكود ده بيعمله:
-       - بيستورد Firebase AI Logic (modular v13.4.0) بـ dynamic import
-       - بيبني function declarations مطابقة للـ 33 أداة + 4 workflows
-       - حلقة agentic loop: سؤال → موديل → أدوات حقيقية → رد نهائي
-         (بحد أقصى 6 جولات أدوات، ونتائج الأدوات بتتقص لـ 3500 حرف)
-       - زرار تبديل AI / كلاسيك في واجهة الـ Agent
+     ✅ اللي البلوك ده بيعمله:
+       - dynamic import لـ Firebase AI Logic (modular) + App Check
+       - function declarations مطابقة للـ 33 أداة + 4 workflows
+       - اختيار موديل بالترتيب مع تذكّر الموديل اللي نجح (localStorage)
+       - agentic loop: سؤال → موديل → أدوات حقيقية → رد نهائي
+         (8 جولات كحد أقصى، ونتائج الأدوات بتتقص لـ 6000 حرف)
+       - تنفيذ كل الأدوات المطلوبة في نفس الجولة بالتوازي + كاش لكل جولة
+       - streaming للرد + مؤشر "بيشتغل على إيه" جوه الشات
+       - ذاكرة محادثة بتفضل بعد الـ reload + زرار "🧹 جديد"
        - تأكيد قبل أي كتابة (تحويل/إضافة/تغيير حالة) — نفس صيغة v1/v2
-       - رسايل خطأ بالعربي (AI Logic مش متفعل، App Check، quota، offline)
-       - System prompt بالعامية فيه قواعد مجدي: الـ Note قبل الحكم على
+       - عرض Markdown بجداول وكود مع نظام ثيم الصفحة
+       - إعادة محاولة أوتوماتيك على أخطاء الشبكة/quota + رسايل خطأ بالعربي
+       - System prompt فيه خريطة النظام وقواعد مجدي: الـ Note قبل الحكم على
          أي سعر، آخر سنتين افتراضياً، قوائم منفصلة لكل منطقة من غير مقارنة
+       - سياق تلقائي لكل سؤال: الأسطول الحالي + الصفحة المفتوحة + المستخدم
+         + التفضيلات المحفوظة + التاريخ
+               - تنقل تلقائي بين الموديلات: لو موديل رجع 500/503 (ازدحام) بننقل على البديل في CFG.models ونعيد نفس السؤال
+        - App Check: توكن ديباج ثابت بنعرضه في الشات بزرار نسخ، وكارت فيه خطوات
+         التسجيل + deep link لصفحة App Check + "أعد المحاولة" من غير refresh
+         + زرار الوضع الكلاسيك (لأن Enforcement بقى إجباري من 2026/11/02)
 
-     ❌ اللي الكود ده مش بيعمله:
-       - مش بيصلّح الـ H/M import (واقف على سؤالين من مجدي)
+     ❌ اللي البلوك ده مش بيعمله:
+       - مش بيصلّح الـ H/M import
        - مش بيغيّر أي حاجة في السيستم الحي ولا في التصدير (Excel زي ما هو)
-     ═══════════════════════════════════════════════════════════════════════════ -->
+     -->
 <script>
 (function(){
 'use strict';
@@ -18674,14 +18682,20 @@ var A=window.HAC_AGENT;
 
 /* ══════════ 0) الإعدادات — غيّر من هنا بس ══════════ */
 var CFG={
-  sdkVersion:'13.4.0',              /* إصدار Firebase JS SDK — متأكد منه 2026-11-28 */
-  models:['gemini-3.8-flash','gemini-3.5-flash-lite'], /* الأول أساسي، التاني بديل */
-  maxToolRounds:6,                  /* أقصى عدد جولات أدوات في الرد الواحد */
-  maxToolChars:3500,                /* أقصى طول نتيجة أداة بتتبعت للموديل */
-  maxHistoryTurns:30,               /* بعدها بتبدأ محادثة جديدة (الذاكرة بتتصفّر) */
-  appcheckDebug:true,               /* وضع التجربة: true = توكن ديباج في الـ Console — سجله مرة في Firebase Console */
-  appcheckSiteKey:''                /* للإنتاج: حط reCAPTCHA v3 site key هنا وخلي appcheckDebug = false */
+  sdkVersion:'13.4.0',
+  models:['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.5-flash-lite'], /* الأول أساسي، والباقي بدائل */
+  maxToolRounds:8,                  /* أقصى عدد جولات أدوات في الرد الواحد */
+  maxToolChars:6000,                /* أقصى طول نتيجة أداة بتتبعت للموديل */
+  maxHistoryTurns:40,               /* بعدها بتبدأ محادثة جديدة (الذاكرة بتتصفّر) */
+  maxOutputTokens:8192,             /* ردود أطول من غير قطع */
+  temperature:0.25,
+  stream:true,                      /* الرد بيظهر حرف بحرف */
+  retries:2,                        /* محاولات إعادة على أخطاء الشبكة/quota */
+  appcheckDebug:true,               /* وضع التجربة: توكن ديباج ثابت + كارت شرح جوه الشات */
+  appcheckDebugToken:'',            /* اختياري: UUID ثابت هنا لو عايز نفس التوكن على كل الأجهزة */
+  appcheckSiteKey:''                /* للإنتاج: reCAPTCHA v3 site key هنا وخلي appcheckDebug = false */
 };
+var MKEY='hac_agent_model_v4', PKEY='hac_agent_chat_v4', MODEKEY='hac_agent_llm_mode';
 
 /* ══════════ 1) أدوات مساعدة صغيرة ══════════ */
 function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -18690,11 +18704,57 @@ function trunc(t){ t=String(t==null?'':t); return t.length>CFG.maxToolChars ? t.
 function frPart(name,obj){ return { type:'functionResponse', functionResponse:{ name:name, response:obj } }; }
 function isAdminUser(){ try{ if(typeof isAdminNow==='function') return !!isAdminNow(); if(typeof isAdmin!=='undefined') return !!isAdmin; }catch(e){} return false; }
 var YES3=/^(نفذ|yes|y|تمام|اوك|ok|أكد|اكيد|confirm)/, NO3=/^(لأ|لا|no|cancel|الغ)/;
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function transient(e){
+  var s=String((e&&(e.message||e.code||e.name))||e||'').toLowerCase();
+  return /network|failed to fetch|offline|timeout|unavailable|internal|aborted|429|quota|resource-exhausted|500|502|503/.test(s);
+}
+async function withRetry(fn){
+  for(var i=0;;i++){
+    try{ return await fn(); }
+    catch(e){ if(i>=CFG.retries||!transient(e)) throw e; await sleep(700*Math.pow(2,i)); }
+  }
+}
 
-/* ══════════ 2) براميترات الـ 33 أداة + 4 workflows ══════════
-   - الاسم لازم يطابق اسم الأداة في TOOLS بالظبط (وإلا الموديل مش هيلاقيها)
-   - req = الحقول اللي الأداة محتاجاها فعلاً (الباقي اختياري)
-   - wf = workflow بيتنفذ عن طريق A.ask بجملة التشغيل بتاعته */
+/* ذاكرة v2 (التفضيلات اللي المستخدم حفظها) — بتتغذى للموديل في السياق */
+function readMem(){ try{ var m=localStorage.getItem('hac_agent_mem'); return m?JSON.parse(m):null; }catch(e){ return null; } }
+function prefsLine(){
+  try{
+    var m=readMem(), p=(m&&m.prefs)||null; if(!p) return '';
+    var ks=Object.keys(p); if(!ks.length) return '';
+    return ks.slice(0,20).map(function(k){ return k+' = '+p[k]; }).join('؛ ');
+  }catch(e){ return ''; }
+}
+function currentPageId(){
+  try{ var p=document.querySelector('.page.active'); return p?String(p.id||'').replace(/^page-/,''):''; }catch(e){ return ''; }
+}
+function ctxLine(){
+  var p=[];
+  try{ if(typeof currentFleet!=='undefined'&&currentFleet) p.push('الأسطول الحالي: '+currentFleet); }catch(e){}
+  var pg=currentPageId(); if(pg) p.push('الصفحة المفتوحة: '+pg);
+  try{
+    var u=(typeof currentUser!=='undefined'&&currentUser)?(currentUser.email||''):'';
+    if(u) p.push('المستخدم: '+u+(isAdminUser()?' (أدمن — يقدر ينفذ عمليات كتابة)':' (مش أدمن — الكتابة مقفولة)'));
+  }catch(e){}
+  var pf=prefsLine(); if(pf) p.push('تفضيلات محفوظة: '+pf);
+  try{ p.push('تاريخ اليوم: '+new Date().toISOString().slice(0,10)); }catch(e){}
+  return p.join(' | ');
+}
+
+/* مؤشر "بيشتغل على إيه" جوه الشات */
+function bodyEl(){ return document.getElementById('ha-body'); }
+function toolStatus(txt){
+  var b=bodyEl(); if(!b) return;
+  var el=document.getElementById('ha-tools');
+  if(!el){
+    el=document.createElement('div'); el.id='ha-tools'; el.className='ha-msg bot';
+    el.style.cssText='opacity:.8;font-size:11.5px;color:#7d8590;font-family:JetBrains Mono,monospace';
+    b.appendChild(el);
+  }
+  el.textContent=txt; b.scrollTop=b.scrollHeight;
+}
+function toolStatusClear(){ var el=document.getElementById('ha-tools'); if(el) el.remove(); }
+
 var PARAMS={
   fleet_stats:{props:{fleet:{t:'string',d:'الأسطول: egypt أو ksa أو algeria أو uae أو foundation أو tunnelling أو tbmsupport أو others أو welding أو all'}},req:[]},
   find_equipment:{props:{query:{t:'string',d:'كود أو اسم أو ماركة المعدة'}},req:['query']},
@@ -18735,7 +18795,8 @@ var PARAMS={
   maintenance_watch:{props:{},req:[],desc:'مراقبة الصيانة والتشغيل: الورشة + المعدات قليلة التشغيل',wf:'صيانة'}
 };
 
-/* ══════════ 3) الـ System Prompt — بالعامية، فيه قواعد مجدي ══════════ */
+
+/* ══════════ 3) الـ System Prompt — خريطة النظام + قواعد الشغل ══════════ */
 function liveCounts(){
   var parts=[];
   try{ var n=(typeof allEquipment!=='undefined'&&allEquipment)?allEquipment.length:0; parts.push('معدات محملة: '+n); }catch(e){}
@@ -18747,18 +18808,48 @@ function buildSystemPrompt(){
   var today='';
   try{ today=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
   catch(e){ today=new Date().toISOString().slice(0,10); }
-  return 'أنت "HAC AI Agent" — مساعد ذكي جوه سيستم HAC · PMV Integrated System بتاع شركة حسن علام (HAC)، قسم PMV (المعدات والمركبات).\n'
-  + 'بترد بالعامية المصرية زي ما المستخدم بيكلمك: قصير، مباشر، من غير مقدمات طويلة ولا رسميات. لو المستخدم كتب فرانكو، افهمه ورد بالعربي عادي.\n\n'
-  + 'قواعد شغل ثابتة (متخالفهاش):\n'
-  + '1. استخدم الأدوات المتاحة عشان تجيب أي بيانات حية — متخترعش أرقام ولا أسعار ولا أكواد معدات ولا أسماء مشاريع من دماغك. لو الأداة قالت إن الداتا مش محملة (مثلاً "افتح صفحة Rental Database الأول")، قول للمستخدم يفتح الصفحة دي الأول.\n'
-  + '2. قبل ما تحكم على أي سعر إيجار: اقرا الـ Note بتاع السعر الأول — السعر العالي ممكن يكون مدة شغل قصيرة أو خدمات مشمولة. واعرض السعر دايمًا مع أساسه (يومي/شهري/بالساعة) ومع الـ Note لو موجود.\n'
-  + '3. افتراضيًا: اشتغل على آخر سنتين بس من البيانات، إلا لو المستخدم طلب صراحة فترة أقدم أو كل البيانات.\n'
-  + '4. لو اتسألت عن موردين أو أسعار حسب المنطقة: ادي قوائم منفصلة لكل منطقة، من غير مقارنة بين المناطق.\n'
-  + '5. عمليات الكتابة (تحويل معدة، إضافة معدة أو طلب، تغيير حالة أو مرحلة): التطبيق هيطلب تأكيد من المستخدم قبل التنفيذ — نادِ الأداة المناسبة بس، ومتقولش إن العملية اتنفذت إلا بعد ما نتيجة الأداة ترجعلك.\n'
-  + '6. لو المستخدم طلب تقرير أو تصدير Excel: استخدم أداة export_excel — التصدير بينزل ملف Excel للمستخدم على جهازه.\n'
-  + '7. لو السؤال برّه السيستم خالص، قوله باختصار إن ده برّه اللي تعرفه، واقترح عليه أقرب حاجة تعرف تعملها.\n\n'
+  var prefs=prefsLine();
+  return 'أنت "HAC AI Agent" — العقل الذكي جوه نظام HAC · PMV Integrated System بتاع شركة حسن علام (HAC)، قسم PMV (المعدات والمركبات).\n'
+  + 'بتكلم المستخدم بالعامية المصرية، وأي لغة يكتب بيها (عربي / إنجليزي / فرانكو) ترد بنفس الروح بعربي واضح.\n\n'
+
+  + '## أسلوب الرد\n'
+  + '1. ابدأ بالخلاصة في سطر واحد، وبعدها التفاصيل في نقط قصيرة. من غير مقدمات ولا مجاملات ولا إعادة للسؤال.\n'
+  + '2. أي رقم بعرضه مع الوحدة: EGP، يوم، ساعة، معدة. والأسماء زي ما هي في الداتا (كود + اسم).\n'
+  + '3. لو الجواب فيه 3 عناصر أو أكتر (معدات، مشاريع، أسعار، طلبات) اعرضه في **جدول Markdown** بعناوين واضحة.\n'
+  + '4. متطولش: الرد الافتراضي 5–12 سطر. التفاصيل الكتير بس لما المستخدم يطلب تحليل أو تقرير.\n'
+  + '5. لو مش متأكد من رقم أو اسم: قول إنك محتاج تدور عليه، ونادي الأداة — متخمنش.\n\n'
+
+  + '## قواعد ثابتة (متتخالفش)\n'
+  + '1. أي رقم أو سعر أو كود أو اسم مشروع لازم ييجي من أداة. ممنوع تخترع بيانات.\n'
+  + '2. لو الأداة رجّعت إن الداتا مش محملة (مثلاً "افتح صفحة Rental Database الأول")، قول للمستخدم يفتح الصفحة دي وكمّل بعدها.\n'
+  + '3. قبل الحكم على أي سعر إيجار: اقرا الـ Note بتاع السعر الأول — السعر العالي ممكن يكون مدة قصيرة أو خدمات مشمولة. واعرض السعر مع أساسه (يومي/شهري/بالساعة).\n'
+  + '4. افتراضيًا اشتغل على آخر سنتين من البيانات، إلا لو المستخدم طلب فترة أقدم أو كل البيانات.\n'
+  + '5. لو السؤال عن موردين أو أسعار حسب المنطقة: قوائم منفصلة لكل منطقة، من غير مقارنة بين المناطق.\n'
+  + '6. عمليات الكتابة (تحويل معدة، إضافة معدة/طلب، تغيير حالة أو مرحلة): نادي الأداة بس — التطبيق هو اللي هيطلب تأكيد. ومتقولش إن العملية اتنفذت قبل ما نتيجة الأداة ترجعلك.\n'
+  + '7. لو طلب تقرير أو Excel: استخدم export_excel — الملف بينزل على جهاز المستخدم.\n'
+  + '8. لو السؤال برّه السيستم: قول باختصار إنه برّه اللي تعرفه، واقترح أقرب حاجة تعملها.\n\n'
+
+  + '## استراتيجية الأدوات\n'
+  + '- اسأل نفسك: إيه أنضف مصدر للجواب؟ بعدين نادي الأداة المناسبة على طول.\n'
+  + '- لو السؤال محتاج أكتر من نوع بيانات (مثلاً "قارن تكلفة الإيجار بالاستغلال في مشروع X") نادي **كل الأدوات المطلوبة في نفس الرد** بالتوازي — متسألش المستخدم يستنى خطوة بخطوة.\n'
+  + '- لو نتيجة أداة اتقصت، قول إن فيه تفاصيل أكتر واسأل عن الجزء اللي يهمه بدل ما تخترع أرقام.\n'
+  + '- قبل أي إجابة تحليلية، حدد الفترة الزمنية اللي بتحسب عليها وقولها للمستخدم.\n\n'
+
+  + '## خريطة النظام\n'
+  + 'الصفحات: executive (ملخص تنفيذي) · dashboard · equipment (قائمة المعدات) · transfers (سجل التحويلات) · workshop (الورشة المركزية) · followup (Follow-Up 2026) · rentaldb (Rental Database) · masterowned (Master Owned) · masterrental (Master Rental) · comparison (مملوك ضد مستأجر).\n'
+  + 'الأساطيل: egypt · ksa · algeria · uae · foundation · tunnelling · tbmsupport · others · welding · all. (Foundation/Tunnelling بيتفلتروا بالكاتيجوري والتاب، والـ JV مخفي دايمًا).\n'
+  + 'الداتا: equipment (الأسطول) · transfers (التحويلات) · followup (الطلبات) · master_owned (استغلال شهري للمملوك) · master_rental (فواتير الإيجار الشهرية) · rental_database (أسعار السوق المرجعية EGP) · workshop (الورشة).\n'
+  + 'ERMS — 7 مراحل بـ SLA بالأيام: Receive & Register (1) → Technical Review (2) → Search Owned (3) → Allocation Decision (2) → Mobilization (7) → Project Acceptance (3) → Closure (2).\n'
+  + 'قواعد عمل: أيام الطلب بتتقص على 30/شهر · معدات الورشة المركزية ملهاش O.D · الكتابة للأدمن بس · لو الـ quota خلص النظام بيقرا من الكاش المحلي ويكمّل.\n\n'
+
+  + '## أمثلة على الشكل الصح\n'
+  + 'سؤال: "كام معدة في مصر؟" → تنادي fleet_stats(fleet=egypt) → "**147 معدة في مصر** في 32 مشروع." وبعدها أهم 3 فئات.\n'
+  + 'سؤال: "بكام إيجار حفار 20 طن؟" → تنادي rate_lookup("حفار 20") → جدول: الموديل | المورد | السعر | الأساس | الملاحظة. ولو الـ Note بيقول شغل متقطع تنبّه له.\n'
+  + 'سؤال: "حوّل حفار PC200 لمشروع العاصمة" → تنادي transfer_equipment(code, to) وتستنى تأكيد المستخدم.\n\n'
+
   + 'النهاردة: '+today+'.\n'
-  + 'أرقام سريعة عن السيستم دلوقتي: '+liveCounts()+'.';
+  + 'أرقام سريعة عن السيستم دلوقتي: '+liveCounts()+'.'
+  + (prefs?'\nتفضيلات المستخدم المحفوظة: '+prefs+'. استخدمها من غير ما تسأل تاني.':'');
 }
 
 /* ══════════ 4) بناء function declarations من الأدوات الموجودة فعلاً ══════════ */
@@ -18787,10 +18878,124 @@ function buildDeclarations(Schema){
   return decls;
 }
 
+
+/* ══════════ 4.5) App Check — القفل اللي بيوقف طلبات الـ AI ══════════
+   من 2026/11/02 الـ Firebase بيفعّل App Check إجباريًا على AI Logic: أي طلب
+   من غير توكن App Check مسجّل على المشروع بيترفض مهما كان الموديل سليم.
+   الحل: توكن ديباج ثابت بنعرفه ونعرضه للمستخدم (بدل ما يدوّر عليه في الـ Console)
+   ويسجّله مرة واحدة — أو reCAPTCHA v3 site key للإنتاج. */
+var AC={ ready:false, mode:'', token:'', err:null, appCheck:null, acMod:null };
+var ACKEY='hac_appcheck_token';
+function uuid4(){
+  try{ if(self.crypto&&typeof self.crypto.randomUUID==='function') return self.crypto.randomUUID(); }catch(e){}
+  var h='0123456789abcdef', s='';
+  for(var i=0;i<36;i++){
+    if(i===8||i===13||i===18||i===23){ s+='-'; continue; }
+    if(i===14){ s+='4'; continue; }
+    s+=h.charAt(Math.floor(Math.random()*16));
+  }
+  return s;
+}
+/* نفس التوكن على كل المحاولات: من CFG، وإلا واحد بيتولّد مرة ويفضل محفوظ */
+function acToken(){
+  if(CFG.appcheckDebugToken) return String(CFG.appcheckDebugToken).trim();
+  try{
+    var t=localStorage.getItem(ACKEY); if(t&&/^[0-9a-f\-]{20,}$/i.test(t)) return t;
+    var n=uuid4(); localStorage.setItem(ACKEY,n); return n;
+  }catch(e){ return uuid4(); }
+}
+function acProjectId(){ try{ return (typeof mainConfig!=='undefined'&&mainConfig&&mainConfig.projectId)||''; }catch(e){ return ''; } }
+function acConsoleURL(){
+  var p=acProjectId();
+  return p ? 'https://console.firebase.google.com/project/'+p+'/appcheck/apps' : 'https://console.firebase.google.com/';
+}
+async function initAppCheck(aiApp,base){
+  AC.mode = CFG.appcheckSiteKey ? 'recaptcha' : 'debug';
+  AC.token = AC.mode==='debug' ? acToken() : '';
+  if(!CFG.appcheckSiteKey && !CFG.appcheckDebug){ AC.ready=false; AC.err=null; return null; }
+  try{
+    if(!AC.acMod) AC.acMod=await import(base+'firebase-app-check.js');
+    if(!AC.appCheck){
+      /* لازم قبل initializeAppCheck: الـ SDK بيقرأها وقت التهيئة */
+      if(AC.mode==='debug'){ try{ self.FIREBASE_APPCHECK_DEBUG_TOKEN=AC.token; }catch(e){} }
+      var provider = (AC.mode==='recaptcha')
+        ? new AC.acMod.ReCaptchaV3Provider(CFG.appcheckSiteKey)
+        : new AC.acMod.ReCaptchaV3Provider('debug-mode'); /* وضع الديباج الـ SDK بيستبدله بـ DebugProvider */
+      AC.appCheck=AC.acMod.initializeAppCheck(aiApp,{ provider:provider, isTokenAutoRefreshEnabled:true });
+    }
+    /* فحص مبكر: بنجيب توكن فعلي قبل أي موديل — عشان نعرف السبب بالظبط */
+    await AC.acMod.getToken(AC.appCheck,true);
+    AC.ready=true; AC.err=null;
+    console.log('%c🔐 App Check جاهز ('+AC.mode+')','color:#3fb950;font-weight:bold');
+  }catch(e){
+    AC.ready=false; AC.err=e;
+    console.warn('[HAC-LLM] App Check واقف — النوع: '+AC.mode+' · التوكن: '+(AC.mode==='debug'?AC.token:'(reCAPTCHA)'),e&&(e.code||e.message));
+  }
+  return AC.appCheck;
+}
+/* بعد ما المستخدم يسجّل التوكن: بنجيب توكن جديد ونشغّل الموديل من غير refresh */
+async function retryAppCheck(){
+  if(!AC.acMod||!AC.appCheck){ LLM.state='idle'; LLM.error=null; INIT_PROMISE=null; return ensureInit(); }
+  try{ await AC.acMod.getToken(AC.appCheck,true); AC.ready=true; AC.err=null; }
+  catch(e){ AC.ready=false; AC.err=e; }
+  if(!AC.ready) return false;
+  LLM.state='idle'; LLM.error=null; INIT_PROMISE=null; LLM.model=null; CHAT=null; TCACHE={};
+  return ensureInit();
+}
+/* App Check مكسور = مفيش أي طلب هينجح، فأي خطأ هنا سببه هو */
+function acBroken(){ return !AC.ready && !!AC.mode && (!!AC.err || LLM.state==='error'); }
+function isACErr(e){
+  if(AC.ready) return false;
+  if(AC.mode && AC.err) return true;
+  var s=String(((e&&e.message)||'')+' '+((e&&e.code)||'')+' '+((e&&e.name)||'')).toLowerCase();
+  return /app ?check|appcheck|app-check|debug token/.test(s);
+}
+function showAppCheckCard(){
+  var body=bodyEl(); if(!body) return;
+  var old=document.getElementById('ha-ac-card'); if(old) old.remove();
+  var token=AC.token||acToken(), url=acConsoleURL(), host=(typeof location!=='undefined'&&location.hostname)||'';
+  var d=document.createElement('div'); d.className='ha-msg bot'; d.id='ha-ac-card';
+  d.innerHTML='<div style="font-weight:700;color:#f0a500">🔐 App Check واقف الطلب — مش عيب في السيستم</div>'
+   +'<div style="font-size:12px;margin:6px 0 8px;line-height:1.85">من 2026/11/02 الـ Firebase بيمنع أي طلب لـ <b>AI Logic</b> من غير توكن <b>App Check</b> مسجّل على المشروع. التسجيل ده خطوة واحدة في الـ Console وخلاص.</div>'
+   +(AC.mode==='recaptcha'
+     ? '<div style="font-size:12px;line-height:1.85">مفتاح <b>reCAPTCHA v3</b> مش راضي يدّي توكن: اتأكد إنه من نوع <b>v3</b> وإن الدومين <b>'+esc(host)+'</b> مضاف في <b>reCAPTCHA Admin → Settings → Domains</b>.</div>'
+     : '<div style="font-size:12px">التوكن بتاعك (ثابت ومحفوظ — سجّله مرة واحدة):</div>'
+       +'<div style="display:flex;gap:6px;align-items:center;margin:6px 0 10px;flex-wrap:wrap">'
+       +'<code style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:6px 8px;font-size:11px;word-break:break-all">'+esc(token)+'</code>'
+       +'<button data-ac="copy" class="ha-modebtn">📋 انسخ</button></div>'
+       +'<ol style="font-size:12px;line-height:1.95;padding-inline-start:18px;margin:0 0 10px">'
+       +'<li>افتح <b>App Check</b> من الـ Console (الزرار تحت).</li>'
+       +'<li>اختار تطبيق الويب → <b>⋮</b> → <b>Manage debug tokens</b>.</li>'
+       +'<li><b>Register</b> → الصق التوكن → احفظ.</li>'
+       +'<li>ارجع هنا واضغط <b>🔄 أعد المحاولة</b> — من غير refresh.</li></ol>')
+   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+   +'<button data-ac="retry" class="ha-modebtn">🔄 جرّبت — أعد المحاولة</button>'
+   +'<button data-ac="classic" class="ha-modebtn">📋 اشتغل بالوضع الكلاسيك</button>'
+   +'<a class="ha-modebtn" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(url)+'">افتح App Check ↗</a></div>'
+   +'<div style="font-size:11.5px;color:#7d8590;line-height:1.9">لو الموقع هيتفتح من أكتر من جهاز أو لناس تانية: اعمل <b>reCAPTCHA v3</b> site key، سجّل فيه الدومين <b>'+esc(host)+'</b>، وحطه في <code>CFG.appcheckSiteKey</code> وخلي <code>appcheckDebug:false</code> — ساعتها مفيش توكن لكل جهاز.</div>';
+  body.appendChild(d); body.scrollTop=body.scrollHeight;
+  var cp=d.querySelector('[data-ac="copy"]'), rt=d.querySelector('[data-ac="retry"]'), cls=d.querySelector('[data-ac="classic"]');
+  if(cp) cp.onclick=function(){
+    var v=AC.token||acToken();
+    function done(ok){ cp.textContent=ok?'✅ اتنسخ':'⚠️ انسخه بإيدك'; setTimeout(function(){ cp.textContent='📋 انسخ'; },2000); }
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(function(){ done(true); },function(){ done(false); });
+      else done(false);
+    }catch(e){ done(false); }
+  };
+  if(cls) cls.onclick=function(){ setMode('classic'); showBot({text:'📋 اتحوّل للوضع الكلاسيك — الأنماط الجاهزة شغالة من غير App Check. ترجع للـ AI من زرار 🤖 AI فوق.'}); };
+  if(rt) rt.onclick=async function(){
+    rt.disabled=true; rt.textContent='⏳ بجرّب...';
+    var ok=false; try{ ok=await retryAppCheck(); }catch(e){}
+    rt.disabled=false; rt.textContent='🔄 جرّبت — أعد المحاولة';
+    if(ok){ var o=document.getElementById('ha-ac-card'); if(o) o.remove(); showBot({text:'✅ **اتصلح** — App Check بقى شغال والموديل جاهز ('+(LLM.modelName||'')+'). ابعت سؤالك تاني.'}); paintMode(); }
+    else { showAppCheckCard(); showBot({text:'⚠️ لسه مرفوض. راجع إن التوكن اتسجل على نفس المشروع'+(acProjectId()?' (**'+acProjectId()+'**)':'')+' وإن App Check **Enforced** على AI Logic.'}); }
+  };
+}
+
 /* ══════════ 5) تهيئة Firebase AI Logic (lazy — عند أول استخدام) ══════════ */
-var LLM={ state:'idle', model:null, modelName:null, error:null };
-var INIT_PROMISE=null;
-var CHAT=null;
+var LLM={ state:'idle', model:null, modelName:null, error:null, ai:null, aiMod:null, tools:null, sys:'' };
+var INIT_PROMISE=null, CHAT=null, TCACHE={}, STREAM_OK=true;
 
 function ensureInit(){
   if(LLM.state==='ready') return Promise.resolve(true);
@@ -18805,60 +19010,128 @@ function ensureInit(){
   return INIT_PROMISE;
 }
 
+/* بناء موديل بالاسم — بنستخدمه في التهيئة وفي التنقل التلقائي */
+function makeModel(aiMod,ai,name){
+  return aiMod.getGenerativeModel(ai,{
+    model:name,
+    systemInstruction:LLM.sys,
+    tools:[{ functionDeclarations:LLM.tools }],
+    generationConfig:{ temperature:CFG.temperature, maxOutputTokens:CFG.maxOutputTokens }
+  });
+}
+/* السيرفر بيقول إن الموديل مزحوم/مش متاح دلوقتي — مش غلطة في الكود ولا في التوكن */
+function modelBusy(e){
+  var s=String(((e&&e.message)||'')+' '+((e&&e.code)||'')+' '+((e&&e.name)||'')).toLowerCase();
+  return /high demand|overloaded|unavailable|internal error|"code": ?50[03]|\b50[03]\b|try again later|deadline exceeded|capacity/.test(s)
+      && !/quota|429|resource-exhausted/.test(s);
+}
+/* لما الموديل الحالي يزحم: بنجرّب باقي البدائل مرة واحدة لكل موديل في نفس الدور */
+async function failoverModel(tried){
+  if(!LLM.aiMod||!LLM.ai) return null;
+  tried=tried||[];
+  var order=modelOrder();
+  for(var i=0;i<order.length;i++){
+    var cand=order[i];
+    if(cand===LLM.modelName||tried.indexOf(cand)>=0) continue;
+    try{
+      var m=makeModel(LLM.aiMod,LLM.ai,cand);
+      await m.countTokens('اختبار');
+      LLM.model=m; LLM.modelName=cand; CHAT=null;
+      try{ localStorage.setItem(MKEY,cand); }catch(e){}
+      console.log('%c[HAC-LLM] اتنقل تلقائيًا على الموديل '+cand,'color:#f0a500');
+      return cand;
+    }catch(e){ console.warn('[HAC-LLM] البديل '+cand+' مش نافع:',e&&e.message); tried=tried.concat(cand); }
+  }
+  return null;
+}
+
+function modelOrder(){
+  var list=CFG.models.slice();
+  try{
+    var saved=localStorage.getItem(MKEY);
+    if(saved && list.indexOf(saved)>0){ list.splice(list.indexOf(saved),1); list.unshift(saved); }
+  }catch(e){}
+  return list;
+}
+
 async function initLLM(){
   var base='https://www.gstatic.com/firebasejs/'+CFG.sdkVersion+'/';
   var appMod=await import(base+'firebase-app.js');
   var aiMod=await import(base+'firebase-ai.js');
-  /* mainConfig متعرفة في الصفحة أصلاً (const في أول سكربت) — بنعيد استخدامها،
-     ومبنحطش أي مفتاح جديد في الكود */
+  /* mainConfig متعرفة في الصفحة أصلاً — بنعيد استخدامها، ومفيش أي مفتاح جديد في الكود */
   var cfg=(typeof mainConfig!=='undefined')?mainConfig:null;
   if(!cfg) throw new Error('mainConfig مش موجود في الصفحة');
   var aiApp;
   try{ aiApp=appMod.getApp('hac-ai'); }
   catch(e){ aiApp=appMod.initializeApp(cfg,'hac-ai'); }
-  /* App Check — اختياري في الكود، لكن الـ Console بيفعّل الـ enforcement
-     أوتوماتيك لما تعمل Get started بتاع AI Logic. من غيره الطلبات هتترفض. */
-  if(CFG.appcheckSiteKey || CFG.appcheckDebug){
-    try{
-      var acMod=await import(base+'firebase-app-check.js');
-      if(CFG.appcheckDebug && !CFG.appcheckSiteKey){ try{ self.FIREBASE_APPCHECK_DEBUG_TOKEN=true; }catch(e){} }
-      var provider=CFG.appcheckSiteKey
-        ? new acMod.ReCaptchaV3Provider(CFG.appcheckSiteKey)
-        : (acMod.DebugProvider ? new acMod.DebugProvider() : new acMod.ReCaptchaV3Provider('debug-mode-placeholder'));   /* الـ Web SDK مفيهوش DebugProvider: وضع الديباج بيتفعّل بـ FIREBASE_APPCHECK_DEBUG_TOKEN والـ provider بيتتجاهل */
-      acMod.initializeAppCheck(aiApp,{ provider:provider, isTokenAutoRefreshEnabled:true });
-    }catch(e){ console.warn('[HAC-LLM] App Check init failed (مكمل من غيره):',e); }
-  }
+  /* App Check — إجباري على AI Logic من 2026/11/02، بنفحصه قبل أي موديل */
+  await initAppCheck(aiApp,base);
+  if(AC.mode && !AC.ready){ LLM.error=AC.err||new Error('App Check token error'); return false; }
   var ai=aiMod.getAI(aiApp,{ backend:new aiMod.GoogleAIBackend() });
-  var tools=buildDeclarations(aiMod.Schema);
-  var sysPrompt=buildSystemPrompt();
-  console.log('[HAC-LLM] declarations جاهزة: '+tools.length+' أداة');
-  var lastErr=null;
-  for(var i=0;i<CFG.models.length;i++){
+  LLM.ai=ai; LLM.aiMod=aiMod;
+  LLM.tools=buildDeclarations(aiMod.Schema);
+  LLM.sys=buildSystemPrompt();
+  console.log('[HAC-LLM] declarations جاهزة: '+LLM.tools.length+' أداة');
+  var order=modelOrder(), lastErr=null;
+  for(var i=0;i<order.length;i++){
     try{
-      var model=aiMod.getGenerativeModel(ai,{
-        model:CFG.models[i],
-        systemInstruction:sysPrompt,
-        tools:[{ functionDeclarations:tools }],
-        generationConfig:{ temperature:0.3, maxOutputTokens:2048 }
-      });
+      var model=makeModel(LLM.aiMod,LLM.ai,order[i]);
       await model.countTokens('اختبار'); /* probe رخيص: بيتأكد إن الموديل موجود وإن الـ APIs مفعلة */
-      LLM.model=model; LLM.modelName=CFG.models[i]; CHAT=null;
-      console.log('%c🤖 HAC AI Agent v3.0 (LLM) ready — '+LLM.modelName,'color:#3fb950;font-weight:bold');
+      LLM.model=model; LLM.modelName=order[i]; CHAT=null;
+      try{ localStorage.setItem(MKEY,order[i]); }catch(e){}
+      console.log('%c🤖 HAC AI Agent v4.2 (LLM) ready — '+LLM.modelName,'color:#3fb950;font-weight:bold');
       return true;
-    }catch(e){ lastErr=e; console.warn('[HAC-LLM] model '+CFG.models[i]+' failed:',e&&e.message); }
+    }catch(e){ lastErr=e; console.warn('[HAC-LLM] model '+order[i]+' failed:',e&&e.message); }
   }
   LLM.error=lastErr;
   return false;
 }
 
+/* ══════════ 6) ذاكرة المحادثة — بتفضل بعد الـ reload ══════════ */
+function loadHistory(){
+  try{
+    var s=localStorage.getItem(PKEY); if(!s) return null;
+    var h=JSON.parse(s); if(!Array.isArray(h)||!h.length) return null;
+    var out=[];
+    h.forEach(function(c){
+      if(!c||(c.role!=='user'&&c.role!=='model')||!Array.isArray(c.parts)) return;
+      var parts=[];
+      c.parts.forEach(function(p){ if(p&&typeof p.text==='string'&&p.text) parts.push({text:p.text}); });
+      if(parts.length) out.push({role:c.role,parts:parts});
+    });
+    return out.length?out.slice(-CFG.maxHistoryTurns*2):null;
+  }catch(e){ return null; }
+}
+function saveHistory(){
+  try{
+    if(!CHAT) return;
+    var h=CHAT.getHistory()||[], slim=[];
+    h.forEach(function(c){
+      if(!c||!Array.isArray(c.parts)) return;
+      var parts=[];
+      c.parts.forEach(function(p){ if(p&&typeof p.text==='string'&&p.text) parts.push({text:p.text}); });
+      if(parts.length) slim.push({role:c.role,parts:parts});
+    });
+    localStorage.setItem(PKEY,JSON.stringify(slim.slice(-CFG.maxHistoryTurns*2)));
+  }catch(e){}
+}
+function resetChat(){ CHAT=null; try{ localStorage.removeItem(PKEY); }catch(e){} }
 function getChat(){
-  if(!CHAT) CHAT=LLM.model.startChat();
-  var h=[]; try{ h=CHAT.getHistory()||[]; }catch(e){}
-  if(h.length>CFG.maxHistoryTurns*2){ CHAT=LLM.model.startChat(); }
+  if(!CHAT){
+    var h=loadHistory();
+    if(h&&h.length&&h[h.length-1].role==='user') h.pop(); /* رسالة اتقطعت من غير رد: بنشيلها عشان التاريخ يفضل بالتبادل الصح */
+    try{ CHAT=h&&h.length?LLM.model.startChat({history:h}):LLM.model.startChat(); }
+    catch(e){ CHAT=LLM.model.startChat(); }
+  }
+  var h2=[]; try{ h2=CHAT.getHistory()||[]; }catch(e){}
+  if(h2.length>CFG.maxHistoryTurns*2){
+    var keep=h2.slice(-CFG.maxHistoryTurns*2);
+    try{ CHAT=LLM.model.startChat({history:keep}); }catch(e){ CHAT=LLM.model.startChat(); }
+  }
   return CHAT;
 }
 
-/* ══════════ 6) تنفيذ أداة واحدة (read مباشرة — write لازم تأكيد برّه) ══════════ */
+/* ══════════ 7) تنفيذ أداة واحدة (read مباشرة — write لازم تأكيد) ══════════ */
 function execTool(name,args){
   var P=PARAMS[name];
   if(P && P.wf){
@@ -18871,44 +19144,123 @@ function confirmText(name,args){
   return '⚠️ **تأكيد مطلوب** — هنفذ:\n`'+name+'` '+JSON.stringify(args)+'\n\nاكتب **"نفذ"** أو **"yes"** للتأكيد، أو **"لأ"** للإلغاء.';
 }
 
-/* ══════════ 7) حلقة الـ Agentic Loop + تأكيد الكتابة ══════════ */
-var PEND3=null; /* {name, args, chat, roundsLeft, parts} — عملية كتابة مستنية تأكيد */
+/* ══════════ 8) الـ Agentic Loop — أدوات متوازية + كاش + تأكيد الكتابة ══════════ */
+var PEND3=null; /* {name, args, chat, roundsLeft, parts, rest} */
+
+function execCalls(calls){
+  return Promise.all(calls.map(function(c){
+    var T=A.tools[c.name];
+    if(!T) return frPart(c.name,{error:'أداة غير معروفة: '+c.name});
+    var key=c.name+'|'+JSON.stringify(c.args||{});
+    if(TCACHE[key]!=null) return frPart(c.name,{result:TCACHE[key]});
+    return Promise.resolve()
+      .then(function(){ return execTool(c.name,c.args||{}); })
+      .then(function(out){
+        out=trunc(out);
+        if(T.risk==='read') TCACHE[key]=out;
+        return frPart(c.name,{result:out});
+      })
+      .catch(function(e){ return frPart(c.name,{result:'خطأ في تنفيذ الأداة: '+((e&&e.message)||e)}); });
+  }));
+}
+function sendParts(chat,parts){
+  return withRetry(function(){ return chat.sendMessage(parts); });
+}
+function tailParts(p,note){
+  var out=[];
+  (p.rest||[]).forEach(function(c){ out.push(frPart(c.name,{result:note})); });
+  return out;
+}
 
 async function runLoop(chat,result,roundsLeft){
   var rounds=(typeof roundsLeft==='number')?roundsLeft:CFG.maxToolRounds;
   while(true){
     var calls=[]; try{ calls=result.response.functionCalls()||[]; }catch(e){}
     var txt=''; try{ txt=result.response.text()||''; }catch(e){}
-    if(!calls.length) return {text:txt||'…'};
-    if(rounds--<=0) return {text:(txt?txt+'\n\n':'')+'⏸ وصلت للحد الأقصى من خطوات الأدوات في الرد ده — اسألني تاني لو محتاج تكملة.'};
-    var parts=[];
-    for(var i=0;i<calls.length;i++){
-      var c=calls[i], T=A.tools[c.name];
-      if(!T){ parts.push(frPart(c.name,{error:'أداة غير معروفة: '+c.name})); continue; }
-      /* عملية كتابة + المستخدم أدمن → وقّف الحلقة واطلب تأكيد.
-         لو مش أدمن، نفذ على طول وA.run هيرجع رسالة القفل. */
-      if(T.risk!=='read' && isAdminUser()){
-        PEND3={ name:c.name, args:c.args||{}, chat:chat, roundsLeft:rounds, parts:parts };
-        return {confirm:true, text:confirmText(c.name,c.args||{})};
-      }
-      var out='';
-      try{ out=await execTool(c.name,c.args||{}); }
-      catch(e){ out='خطأ في تنفيذ الأداة: '+e.message; }
-      parts.push(frPart(c.name,{result:trunc(out)}));
+    if(!calls.length){ toolStatusClear(); return {text:txt||'…'}; }
+    if(rounds--<=0){
+      toolStatusClear();
+      return {text:(txt?txt+'\n\n':'')+'⏸ وصلت للحد الأقصى من خطوات الأدوات في الرد ده — قسّم السؤال أو اسألني تاني تكملة.'};
     }
-    result=await chat.sendMessage(parts);
+    toolStatus('🔧 '+calls.map(function(c){ return c.name; }).join(' · '));
+
+    var wi=-1;
+    if(isAdminUser()){
+      for(var i=0;i<calls.length;i++){
+        var Ti=A.tools[calls[i].name];
+        if(Ti && Ti.risk!=='read'){ wi=i; break; }
+      }
+    }
+    if(wi>=0){
+      var done=(wi>0)?await execCalls(calls.slice(0,wi)):[];
+      PEND3={ name:calls[wi].name, args:calls[wi].args||{}, chat:chat, roundsLeft:rounds, parts:done, rest:calls.slice(wi+1) };
+      toolStatusClear();
+      return {confirm:true, text:confirmText(calls[wi].name,calls[wi].args||{})};
+    }
+
+    var parts=await execCalls(calls);
+    result=await sendParts(chat,parts);
   }
 }
 
-async function llmTurn(text){
+/* إرسال مع streaming (بيظهر الرد حرف بحرف) ومع fallback لو مش مدعوم */
+async function sendStream(chat,msg,onDelta){
+  var r=chat.sendMessageStream(msg);
+  if(!r||typeof r!=='object'||!r.response) throw new Error('stream-unsupported');
+  if(r.stream&&typeof r.stream[Symbol.asyncIterator]==='function'){
+    for await (var chunk of r.stream){
+      var d=''; try{ d=chunk.text()||''; }catch(e){ d=''; }
+      if(d) onDelta(d);
+    }
+  }
+  return await r.response;
+}
+
+async function llmTurn(text,tried){
+  tried=tried||[];
   var ok=await ensureInit();
-  if(!ok) return {text:llmNotReadyText()};
+  if(!ok) return {text:llmNotReadyText(), ac:acBroken()};
   var chat=getChat();
-  var result;
-  try{ result=await chat.sendMessage(text); }
-  catch(e){ return {text:errText(e)}; }
-  try{ return await runLoop(chat,result,CFG.maxToolRounds); }
-  catch(e){ return {text:errText(e)}; }
+  TCACHE={};
+  var payload='[سياق النظام — مش جزء من سؤال المستخدم: '+ctxLine()+']\n\n'+text;
+  var live=null, liveText='';
+  function onDelta(d){
+    liveText+=d;
+    var b=bodyEl(); if(!b) return;
+    if(!live){ live=document.createElement('div'); live.className='ha-msg bot'; b.appendChild(live); }
+    live.innerHTML=fmt(liveText);
+    b.scrollTop=b.scrollHeight;
+  }
+  try{
+    var result=null;
+    if(CFG.stream && STREAM_OK){
+      try{ result=await sendStream(chat,payload,onDelta); }
+      catch(e){ STREAM_OK=false; console.warn('[HAC-LLM] streaming off:',(e&&e.message)||e); }
+    }
+    if(!result) result=await withRetry(function(){ return chat.sendMessage(payload); });
+    var out=await runLoop(chat,result,CFG.maxToolRounds);
+    saveHistory();
+    var finalText=String((out&&out.text)||'');
+    if(live){
+      if(finalText.trim() && finalText.trim()===liveText.trim()) return {text:finalText, shown:true};
+      live.remove();
+    }
+    return out;
+  }catch(e){
+    if(live) live.remove();
+    toolStatusClear();
+    saveHistory();
+    /* ازدحام على الموديل نفسه: بننقل على بديل ونعيد نفس السؤال بدل ما نوقف */
+    if(!isACErr(e) && modelBusy(e) && tried.length<CFG.models.length){
+      var busyName=LLM.modelName;
+      var free=await failoverModel(tried);
+      if(free){
+        showBot({text:'⚡ الموديل **'+busyName+'** مزحوم دلوقتي — اتنقلت تلقائيًا على **'+free+'** وبعيد سؤالك.'});
+        return await llmTurn(text, tried.concat(free));
+      }
+    }
+    return {text:errText(e), ac:isACErr(e)};
+  }
 }
 
 async function confirmPending3(p,tp){
@@ -18916,51 +19268,106 @@ async function confirmPending3(p,tp){
     var r=await A.run(p.name,p.args);
     var parts=(p.parts||[]).slice();
     parts.push(frPart(p.name,{result:trunc(r.text||'تم التنفيذ')}));
-    var res=await p.chat.sendMessage(parts);
+    tailParts(p,'اتأجلت — المستخدم كان بيراجع عملية كتابة. نفّذها في خطوة جديدة لو لسه محتاجها.').forEach(function(x){ parts.push(x); });
+    var res=await sendParts(p.chat,parts);
     var out=await runLoop(p.chat,res,p.roundsLeft);
-    tp.remove(); showBot(out);
-  }catch(e){ tp.remove(); showBot({text:'✅ اتنفذ، بس معرفتش أرجع للموديل يكمل: '+(e.message||'')}); }
+    saveHistory(); if(tp) tp.remove(); showBot(out);
+  }catch(e){
+    saveHistory(); if(tp) tp.remove();
+    showBot({text:'✅ اتنفذ، بس معرفتش أرجع للموديل يكمل: '+((e&&e.message)||'')});
+  }
 }
 async function cancelPending3(p,tp){
   try{
     var parts=(p.parts||[]).slice();
     parts.push(frPart(p.name,{result:'ألغى المستخدم تنفيذ العملية — متعملهاش.'}));
-    var res=await p.chat.sendMessage(parts);
+    tailParts(p,'ألغى المستخدم العملية — متعملهاش.').forEach(function(x){ parts.push(x); });
+    var res=await sendParts(p.chat,parts);
     var out=await runLoop(p.chat,res,p.roundsLeft);
-    tp.remove(); showBot(out);
-  }catch(e){ tp.remove(); showBot({text:'👍 اتلغى الأمر.'}); }
+    saveHistory(); if(tp) tp.remove(); showBot(out);
+  }catch(e){
+    saveHistory(); if(tp) tp.remove(); showBot({text:'👍 اتلغى الأمر.'});
+  }
 }
-/* رسالة جديدة والمستخدم كان سايب عملية معلقة: الغِها في المحادثة الأول
-   (عشان الـ functionCall ميفضلش من غير رد ويكسر الـ chat)، وبعدين كمّل */
+/* رسالة جديدة والمستخدم سايب عملية معلقة: سدّ الـ functionCall الأول
+   (عشان المحادثة متتكسرش)، وبعدين كمّل عادي */
 function dropPending3(p){
   var parts=(p.parts||[]).slice();
   parts.push(frPart(p.name,{result:'ألغى المستخدم تنفيذ العملية.'}));
+  tailParts(p,'ألغى المستخدم العملية — متعملهاش.').forEach(function(x){ parts.push(x); });
   return p.chat.sendMessage(parts).catch(function(){});
 }
 
-/* ══════════ 8) رسايل الخطأ بالعربي ══════════ */
+/* ══════════ 9) رسايل الخطأ بالعربي ══════════ */
 function errText(e){
   var m=((e&&(e.message||''))+' '+(e&&(e.code||'')));
   var low=m.toLowerCase();
-  if(/app check|appcheck/.test(low)) return '⚠️ **App Check** واقف الطلب.\n\nالـ AI Logic متفعل عليه App Check إجباري. عشان التجربة:\n1. افتح الـ Console (F12) وخد الـ **debug token** اللي ظهر.\n2. Firebase Console ← **App Check** ← Manage debug tokens ← سجّل التوكن.\n3. ارجع هنا وجرّب تاني.\n\nولو بتنشر على GitHub Pages: حط reCAPTCHA v3 site key في `CFG.appcheckSiteKey` في الكود.';
+  if(isACErr(e)) return '🔐 **App Check** واقف الطلب — مش عيب في الكود. عندك التوكن وخطوات التسجيل في الكارت اللي في الشات فوق، أو اكتب **appcheck** وأنا أطلعه تاني.';
   if(/api key not valid|api-key-not-valid/.test(low)) return '🔑 مفتاح الـ API بتاع Firebase مش صالح أو مقيّد.\n\nاتأكد من Google Cloud Console ← Credentials إن المفتاح مسموح له بالدومين ده، وإن الـ Generative Language API مفعلة.';
   if(/permission.?denied|403|not enabled|api not enabled/.test(low)) return '🔒 الصلاحية مرفوضة — غالبًا الـ **AI Logic لسه متفعلش** في المشروع.\n\nFirebase Console ← **AI Services ← AI Logic** ← Get started ← اختار **Gemini Developer API** وكمّل الخطوات. بعدها جرّب تاني.';
-  if(/quota|429|resource-exhausted|exhausted/.test(low)) return '⏳ الـ quota بتاعة الـ free tier خلصت دلوقتي — استنى شوية وجرّب تاني، أو ارفع الخطة من Firebase Console.';
-  if(/model.*not found|not found.*model|404/.test(low)) return '❓ الموديل المطلوب مش متاح في المشروع ده ('+(LLM.modelName||'')+').\n\nجرّب تغيّر `CFG.models` في الكود لموديل تاني من صفحة الموديلات المدعومة.';
+  if(/quota|429|resource-exhausted|exhausted/.test(low)) return '⏳ الـ quota بتاعة الـ free tier خلصت دلوقتي — استنى شوية وجرّب تاني، أو ارفع الخطة من Firebase Console.\n\nلو الكلام ده متكرر: خلي `CFG.models` يبدأ بموديل أخف (مثلاً `gemini-3.5-flash-lite`).';
+  if(/high demand|overloaded|unavailable|503|\b500\b|try again later|deadline exceeded/.test(low)) return '⏳ **الموديل مزحوم دلوقتي** ('+(LLM.modelName||'')+') — ده ازدحام مؤقت على سيرفرات Gemini، مش عيب في السيستم ولا في التوكن.\n\nالنظام بيجرّب البدائل اللي في `CFG.models` تلقائيًا؛ لو الظاهر إنك ما زلت على نفس الموديل جرّب تاني بعد نص دقيقة.\n\nلو الازدحام متكرر: بدّل ترتيب `CFG.models` وخلّي `gemini-3.5-flash-lite` في الأول — أخف وأسرع وأقل ازدحامًا.';
+  if(/model.*not found|not found.*model|404/.test(low)) return '❓ الموديل المطلوب مش متاح في المشروع ده ('+(LLM.modelName||'')+')\n\nجرّب تغيّر `CFG.models` في الكود لموديل تاني من صفحة الموديلات المدعومة.';
   if(/failed to fetch|network|offline|networkerror/.test(low)) return '📡 مفيش اتصال بالإنترنت أو السيرفر مش بيرد — اتأكد من النت وجرّب تاني.';
-  return '❌ حصل خطأ من الـ AI: '+(e&&e.message?e.message:'غير معروف')+'\n\nلو المشكلة مستمرة، بدّل للوضع **الكلاسيك** من الزرار فوق.';
+  return '❌ حصل خطأ من الـ AI: '+((e&&e.message)||'غير معروف')+'\n\nلو المشكلة مستمرة، بدّل للوضع **الكلاسيك** من الزرار فوق.';
 }
 function llmNotReadyText(){
   if(LLM.state==='error') return errText(LLM.error);
   return '⏳ لسه بجهّز الذكاء... جرّب تاني بعد ثواني.';
 }
 
-/* ══════════ 9) واجهة الشات — عرض + زرار التبديل AI / كلاسيك ══════════ */
+/* ══════════ 10) عرض الردود — Markdown بجداول وكود ══════════ */
+var TOK=[];
+function fmtInline(s){
+  return s
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<code style="background:#21262d;border-radius:4px;padding:1px 4px;font-family:JetBrains Mono,monospace">$1</code>')
+    .replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener" style="color:#3fb950">$1</a>')
+    .replace(/_(.+?)_/g,'<em style="color:#7d8590">$1</em>');
+}
+function fmtTable(block){
+  var lines=block.split('\n').filter(function(l){ return l.trim(); });
+  if(lines.length<2) return block;
+  var rows=lines.map(function(l){
+    return l.replace(/^\s*\|/,'').replace(/\|\s*$/,'').split('|').map(function(c){ return c.trim(); });
+  });
+  var head=rows[0], body=rows.slice(1);
+  if(body.length){
+    var sep=body[0];
+    if(sep.length && sep.every(function(c){ return /^:?-{2,}:?$/.test(c); })) body=body.slice(1);
+  }
+  if(!body.length) return block;
+  return '<div style="overflow:auto;margin:6px 0"><table class="ha-tbl" dir="auto"><thead><tr>'
+    + head.map(function(c){ return '<th>'+fmtInline(c)+'</th>'; }).join('')
+    + '</tr></thead><tbody>'
+    + body.map(function(r){
+        while(r.length<head.length) r.push('');
+        return '<tr>'+r.map(function(c){ return '<td>'+fmtInline(c)+'</td>'; }).join('')+'</tr>';
+      }).join('')
+    + '</tbody></table></div>';
+}
 function fmt(t){
-  return esc(t||'…').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener" style="color:#3fb950">$1</a>').replace(/^## (.+)$/gm,'<div style="font-size:15px;font-weight:700;color:#f0a500">$1</div>').replace(/^### (.+)$/gm,'<div style="font-weight:600;color:#58a6ff;margin:4px 0">$1</div>').replace(/^---$/gm,'<hr style="border:none;border-top:1px solid #30363d;margin:8px 0">').replace(/_(.+?)_/g,'<em style="color:#7d8590">$1</em>').replace(/\n/g,'<br>');
+  var s=esc(t||'…');
+  TOK=[];
+  s=s.replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g,function(m,code){
+    TOK.push('<pre style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px;overflow:auto;font-family:JetBrains Mono,monospace;font-size:11.5px;white-space:pre-wrap;margin:6px 0">'+code.replace(/^\n+|\n+$/g,'')+'</pre>');
+    return '\u0001'+(TOK.length-1)+'\u0001';
+  });
+  s=s.replace(/(?:^|\n)((?:\|[^\n]*\|[ \t]*(?:\n|$))+)/g,function(m,block){
+    TOK.push(fmtTable(block.replace(/^\n+|\n+$/g,'')));
+    return '\u0001'+(TOK.length-1)+'\u0001';
+  });
+  s=fmtInline(s);
+  s=s.replace(/^## (.+)$/gm,'<div style="font-size:15px;font-weight:700;color:#f0a500;margin:6px 0 2px">$1</div>')
+    .replace(/^### (.+)$/gm,'<div style="font-weight:600;color:#58a6ff;margin:4px 0">$1</div>')
+    .replace(/^---$/gm,'<hr style="border:none;border-top:1px solid #30363d;margin:8px 0">')
+    .replace(/\n/g,'<br>');
+  s=s.replace(/\u0001(\d+)\u0001/g,function(m,i){ return TOK[+i]||''; });
+  return s;
 }
 function showBot(out){
-  var body=document.getElementById('ha-body'); if(!body) return;
+  if(out&&out.shown) return;
+  var body=bodyEl(); if(!body) return;
   var d=document.createElement('div'); d.className='ha-msg bot';
   d.innerHTML=fmt(typeof out==='string'?out:(out&&out.text)||'…');
   body.appendChild(d); body.scrollTop=body.scrollHeight;
@@ -18971,9 +19378,10 @@ function typingEl(){
   return d;
 }
 
+/* ══════════ 11) الواجهة — شريط AI/كلاسيك + محادثة جديدة ══════════ */
 var MODE='llm';
-try{ var _m=localStorage.getItem('hac_agent_llm_mode'); if(_m==='classic'||_m==='llm') MODE=_m; }catch(e){}
-function setMode(m){ MODE=m; try{ localStorage.setItem('hac_agent_llm_mode',m); }catch(e){} paintMode(); }
+try{ var _m=localStorage.getItem(MODEKEY); if(_m==='classic'||_m==='llm') MODE=_m; }catch(e){}
+function setMode(m){ MODE=m; try{ localStorage.setItem(MODEKEY,m); }catch(e){} paintMode(); }
 function paintMode(){
   var ai=document.getElementById('ha-mode-ai'), cl=document.getElementById('ha-mode-classic'), st=document.getElementById('ha-mode-status');
   if(ai) ai.classList.toggle('on',MODE==='llm');
@@ -18982,33 +19390,53 @@ function paintMode(){
     if(MODE==='classic') st.textContent='الوضع الكلاسيك — أنماط جاهزة';
     else if(LLM.state==='ready') st.textContent='Gemini جاهز ✅ — '+LLM.modelName;
     else if(LLM.state==='loading') st.textContent='⏳ بجهّز الذكاء...';
-    else if(LLM.state==='error') st.textContent='⚠️ AI مش متفعل — كمّل الإعداد في الـ Console وجرّب تاني';
+    else if(LLM.state==='error') st.textContent='⚠️ AI متوقف — اضغط هنا للتفاصيل والحل';
     else st.textContent='🤖 AI — جاري التجهيز';
+    st.style.cursor=(LLM.state==='error')?'pointer':'default';
+    st.onclick=(LLM.state==='error')?function(){
+      if(acBroken()){ if(!document.getElementById('ha-ac-card')) showAppCheckCard(); }
+      else showBot({text:errText(LLM.error)});
+    }:null;
   }
+}
+function newChat(){
+  resetChat();
+  var b=bodyEl();
+  if(b){
+    b.innerHTML='';
+    var d=document.createElement('div'); d.className='ha-msg bot';
+    d.innerHTML=fmt('🧹 **محادثة جديدة** — ابدأ من الأول. المعلومات الطويلة اللي حفظتها بـ "افتكر" زي ما هي.');
+    b.appendChild(d); b.scrollTop=0;
+  }
+  if(MODE!=='llm') setMode('llm');
+  else paintMode();
 }
 
 var panel=document.getElementById('hac-agent-panel');
 var inp=document.getElementById('ha-in');
 var btn=document.getElementById('ha-send');
 if(panel&&inp&&btn){
-  /* شريط التبديل — تحت الهيدر على طول */
-  var css3=document.createElement('style');
-  css3.textContent='#ha-modebar{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid #30363d;background:#1c2128}'
+  var css4=document.createElement('style');
+  css4.textContent='#ha-modebar{display:flex;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid #30363d;background:#1c2128}'
   +'.ha-modebtn{background:#21262d;border:1px solid #30363d;color:#e6edf3;font-size:11.5px;padding:4px 12px;border-radius:20px;cursor:pointer;font-family:inherit}'
   +'.ha-modebtn.on{background:#f0a500;border-color:#f0a500;color:#0d1117;font-weight:700}'
-  +'#ha-mode-status{flex:1;font-size:11px;color:#7d8590;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
-  document.head.appendChild(css3);
+  +'#ha-mode-status{flex:1;font-size:11px;color:#7d8590;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+  +'.ha-tbl{border-collapse:collapse;width:100%;font-size:12px;background:#0d1117;border:1px solid #30363d;border-radius:6px}'
+  +'.ha-tbl th,.ha-tbl td{border-bottom:1px solid #30363d;padding:5px 8px;text-align:start;vertical-align:top}'
+  +'.ha-tbl th{background:#21262d;color:#7d8590;font-size:11px;font-weight:600;white-space:nowrap}'
+  +'.ha-tbl tr:last-child td{border-bottom:none}';
+  document.head.appendChild(css4);
   var head=panel.querySelector('.ha-head');
   if(head){
     var bar=document.createElement('div'); bar.id='ha-modebar';
-    bar.innerHTML='<button id="ha-mode-ai" class="ha-modebtn">🤖 AI</button><button id="ha-mode-classic" class="ha-modebtn">📋 كلاسيك</button><span id="ha-mode-status">🤖 AI — جاري التجهيز</span>';
+    bar.innerHTML='<button id="ha-mode-ai" class="ha-modebtn">🤖 AI</button><button id="ha-mode-classic" class="ha-modebtn">📋 كلاسيك</button><button id="ha-mode-new" class="ha-modebtn" title="محادثة جديدة">🧹 جديد</button><span id="ha-mode-status">🤖 AI — جاري التجهيز</span>';
     head.parentNode.insertBefore(bar,head.nextSibling);
-    var aiB=document.getElementById('ha-mode-ai'), clB=document.getElementById('ha-mode-classic');
+    var aiB=document.getElementById('ha-mode-ai'), clB=document.getElementById('ha-mode-classic'), newB=document.getElementById('ha-mode-new');
     if(aiB) aiB.onclick=function(){ setMode('llm'); };
     if(clB) clB.onclick=function(){ setMode('classic'); };
+    if(newB) newB.onclick=newChat;
   }
-  /* نفس حركة v2: استبدال الإنبوت والزرار بنسخ نضيفة (من غير مستمعين v1/v2)
-     وتوصيلهم على send3 بتاعنا — والـ chips بتتوصل عليه كمان */
+  /* نفس حركة v2: استبدال الإنبوت والزرار بنسخ نضيفة وتوصيلهم على send3 */
   var newInp=inp.cloneNode(true); inp.parentNode.replaceChild(newInp,inp);
   var newBtn=btn.cloneNode(true); btn.parentNode.replaceChild(newBtn,btn);
   var fabEl=document.getElementById('hac-agent-fab');
@@ -19018,7 +19446,7 @@ if(panel&&inp&&btn){
 
   function send3(){
     var text=newInp.value.trim(); if(!text) return; newInp.value='';
-    var body=document.getElementById('ha-body'); if(!body) return;
+    var body=bodyEl(); if(!body) return;
     var u=document.createElement('div'); u.className='ha-msg user'; u.textContent=text; body.appendChild(u);
     var tp=typingEl(); body.appendChild(tp); body.scrollTop=body.scrollHeight;
     var tn=norm3(text);
@@ -19032,9 +19460,13 @@ if(panel&&inp&&btn){
     routeText(text,tp);
   }
   function routeText(text,tp){
+    if(norm3(text)==='appcheck'){ tp.remove(); showAppCheckCard(); return; }
     if(MODE==='llm'){
-      llmTurn(text).then(function(out){ tp.remove(); showBot(out); })
-      .catch(function(e){ tp.remove(); showBot({text:errText(e)}); });
+      llmTurn(text).then(function(out){
+        tp.remove();
+        if(out&&out.ac) showAppCheckCard(); else showBot(out);
+      })
+      .catch(function(e){ tp.remove(); if(isACErr(e)) showAppCheckCard(); else showBot({text:errText(e)}); });
     }else{
       A.ask(text).then(function(r){ tp.remove(); showBot({text:(r&&r.text)||'…'}); })
       .catch(function(e){ tp.remove(); showBot({text:'❌ '+e.message}); });
@@ -19043,22 +19475,40 @@ if(panel&&inp&&btn){
   newBtn.onclick=send3;
   newInp.addEventListener('keydown',function(e){ if(e.key==='Enter') send3(); });
   paintMode();
+
+  /* أول رسالة: تذكير بالمحادثة اللي كانت مفتوحة */
+  try{
+    var body=bodyEl();
+    if(body && !body.children.length){
+      var h=loadHistory(), d=document.createElement('div'); d.className='ha-msg bot';
+      d.innerHTML=fmt(h
+        ? '🧠 **فاكر آخر محادثة** معاك — اسأل من مكان ما وقفت، أو اضغط **🧹 جديد** تبدأ من الأول.'
+        : 'أهلاً 👋 أنا **HAC AI Agent** — فاهم كل ركن في السيستم:\n\n• 📊 تحليلات على المعدات والورشة والطلبات والتكاليف\n• 🚚 تنفيذ فعلي: تحويلات، إضافة طلبات، تغيير حالات ومراحل ERMS\n• ⚡ أسأل في أكتر من حاجة مرة واحدة (بيجيب الداتا كلها بالتوازي)\n• ↩️ أي كتابة بتتأكد الأول\n\nجرب: **"كام معدة في مصر؟"** أو **"بكام إيجار حفار 20 طن؟"**');
+      body.appendChild(d);
+    }
+  }catch(e){}
 }else{
   console.warn('[HAC-LLM] واجهة الـ Agent مش موجودة — الـ LLM هيشتغل من الـ Console بس (HAC_LLM.ask)');
 }
 
-/* ══════════ 10) API عام + تشغيل التهيئة في الخلفية ══════════ */
+/* ══════════ 12) API عام + تشغيل التهيئة في الخلفية ══════════ */
 window.HAC_LLM={
-  version:'3.0-llm',
+  version:'4.2',
   mode:function(){ return MODE; },
   setMode:setMode,
-  status:function(){ return {state:LLM.state, model:LLM.modelName, error:LLM.error?String(LLM.error.message||LLM.error):null}; },
+  status:function(){ return { state:LLM.state, model:LLM.modelName, error:LLM.error?String(LLM.error.message||LLM.error):null, tools:Object.keys(PARAMS).length, stream:STREAM_OK }; },
   ask:function(q){ return llmTurn(q).then(function(o){ return o.text||o; }); },
   tools:Object.keys(PARAMS),
-  ensureInit:ensureInit
+  newChat:newChat,
+  ensureInit:ensureInit,
+  appCheck:function(){
+    return { mode:AC.mode, ready:AC.ready, token:(AC.mode==='debug'?AC.token:''), consoleUrl:acConsoleURL(),
+      error:AC.err?String(AC.err.code||AC.err.message||AC.err):null, retry:retryAppCheck, card:showAppCheckCard };
+  },
+  model:function(){ return { current:LLM.modelName, list:CFG.models, switchTo:async function(n){ if(CFG.models.indexOf(n)<0) throw new Error('موديل غير معروف: '+n); var m=makeModel(LLM.aiMod,LLM.ai,n); await m.countTokens('اختبار'); LLM.model=m; LLM.modelName=n; CHAT=null; try{ localStorage.setItem(MKEY,n); }catch(e){} return n; } }; }
 };
-ensureInit(); /* بيبدأ لوحده في الخلفية — لو الـ Console لسه متظبطش، الحالة هتبقى error والزرار هيوضح كده */
-console.log('%c🤖 HAC AI Agent v3.0 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations','color:#3fb950;font-weight:bold');
+if(window.__HAC_BLOCKED!==true) ensureInit().then(function(ok){ if(!ok && acBroken()) showAppCheckCard(); }); /* بيبدأ لوحده في الخلفية */
+console.log('%c🤖 HAC AI Agent v4.2 (LLM layer) loaded — '+Object.keys(PARAMS).length+' function declarations · streaming · parallel tools · persistent chat','color:#3fb950;font-weight:bold');
 })();
 </script>
 
