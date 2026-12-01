@@ -14488,186 +14488,115 @@ function rptPrint(R,f,asDoc,d){
   h+='<script>window.onload=function(){setTimeout(function(){window.print();},350)}<\/script></body></html>';
   var w=window.open('','_blank');try{ if(w) w.opener=null; }catch(_e){}if(!w){toast('Allow pop-ups to open the PDF','error');return;}w.document.write(h);w.document.close();
 }
+/* ═══ Excel export (director view) — one clean line per project: Project + O.D + Owned / Rental numbers.
+   No breakdown, no percentages, no critical / status column: numbers only, clear and easy on the eye. ═══ */
 function rptXlsx(R,f,d){
   if(typeof ExcelJS==='undefined'){toast('Excel engine not loaded','error');return;}
-  var T=R.T,th=R.th,wb=new ExcelJS.Workbook();wb.creator='HAC PMV';
-  var HF={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F4E5F'}};
-  function fill(c,argb){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:argb}};}
-  function head(ws,t,last){ws.mergeCells('A1:'+last+'1');ws.getCell('A1').value='H.A Construction — Support Division, PMV Department';ws.getCell('A1').font={bold:true,size:11};ws.mergeCells('A2:'+last+'2');ws.getCell('A2').value=t;ws.getCell('A2').font={bold:true,size:14};ws.mergeCells('A3:'+last+'3');ws.getCell('A3').value=f+' · '+new Date().toLocaleDateString('en-GB');ws.getCell('A3').font={italic:true,color:{argb:'FF555555'}};}
-  var pv=function(v){return v===null||v===undefined?null:v/100;},rd=function(v){return Math.round(v||0);};
-  /* sheet 1 — same layout as the on-screen report: Category › Equipment › Capacity (› Unit, collapsed), two-level header, Grand Total.
-     Problem colouring uses the SAME helpers as the screen (cellCls / unitCls) so a flagged number is painted identically in both. */
-  var NAVY='FF1F3864',TEAL='FF1F4E5F',LNE={style:'thin',color:{argb:'FFBFC8CE'}};
-  var ws=wb.addWorksheet('Equipment Report',{views:[{state:'frozen',xSplit:1,ySplit:10,showGridLines:false}],properties:{outlineLevelRow:2},pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
-  head(ws,'PMV Project Report — Equipment (Owned vs Rental, by capacity)','M');
-  /* KPI band */
-  var sm=summaryLines(T),tot=T.O.cost+T.R.cost,share=tot?T.R.cost/tot*100:0;
-  [['A','A','EQUIPMENT (OWNED / RENTAL)',FULL(T.O.n_)+' / '+FULL(T.R.n_),'Total '+FULL(T.O.n_+T.R.n_)],
-   ['B','D','AVG UTILIZATION (OWNED / RENTAL)',rpct(T.O.util,0)+' / '+rpct(T.R.util,0),''],
-   ['E','G','COST INCL. OVERTIME (EGP)',FULL(tot),'Rental share '+rpct(share,0)],
-   ['H','J','OVERTIME (EGP)',FULL(T.O.ot+T.R.ot),rpct(sm[4][3],1)+' of cost'],
-   ['K','M','FUEL (L)',FULL(T.O.fuel+T.R.fuel),'']
+  var T=R.T,wb=new ExcelJS.Workbook();wb.creator='HAC PMV';
+  var NAVY='FF0D1B2E',AMBER='FFF0A500',GREEN='FF1B6B3A',BLUE='FF1F4E79',GOLDBG='FFFDF2D8',ZEBRA='FFF7F9FB';
+  var LNE={style:'thin',color:{argb:'FFD9E0E6'}};
+  function fill(c,a){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:a}};}
+  function mEGP(v){v=Math.round(v||0);return v>=1000000?(v/1000000).toFixed(1)+' M EGP':'';}
+  var ws=wb.addWorksheet('Equipment Report',{views:[{state:'frozen',xSplit:3,ySplit:10,showGridLines:false}],
+    pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  var LAST='L',tot=T.O.cost+T.R.cost,otc=T.O.ot+T.R.ot,tf=T.O.fuel+T.R.fuel;
+  /* ── title block ── */
+  ['A1:'+LAST+'1','A2:'+LAST+'2','A3:'+LAST+'3'].forEach(function(m){ws.mergeCells(m);});
+  var c1=ws.getCell('A1');c1.value='H.A CONSTRUCTION  ·  SUPPORT DIVISION  ·  PMV DEPARTMENT';c1.font={bold:true,size:9,color:{argb:'FF8A6D00'}};c1.alignment={horizontal:'center',vertical:'middle'};
+  var c2=ws.getCell('A2');c2.value='EQUIPMENT — OWNED vs RENTAL BY PROJECT';c2.font={bold:true,size:18,color:{argb:NAVY}};c2.alignment={horizontal:'center',vertical:'middle'};ws.getRow(2).height=30;
+  var c3=ws.getCell('A3');c3.value=f+'  ·  '+new Date().toLocaleDateString('en-GB');c3.font={italic:true,size:10,color:{argb:'FF6B7680'}};c3.alignment={horizontal:'center'};
+  /* ── KPI band — numbers only, no share percentages ── */
+  [['A','C','TOTAL EQUIPMENT (OWNED / RENTAL)',FULL(T.O.n_)+'  /  '+FULL(T.R.n_),'Total '+FULL(T.O.n_+T.R.n_)+' units'],
+   ['D','F','TOTAL COST INCL. OVERTIME',FULL(tot),mEGP(tot)],
+   ['G','I','OVERTIME (EGP)',FULL(otc),'Owned '+FULL(T.O.ot)+'  ·  Rental '+FULL(T.R.ot)],
+   ['J','L','FUEL (L)',FULL(tf),'Owned '+FULL(T.O.fuel)+'  ·  Rental '+FULL(T.R.fuel)]
   ].forEach(function(t){
-    [5,6,7].forEach(function(rr){if(t[0]!==t[1])ws.mergeCells(t[0]+rr+':'+t[1]+rr);});
-    var c5=ws.getCell(t[0]+'5'),c6=ws.getCell(t[0]+'6'),c7=ws.getCell(t[0]+'7');
-    c5.value=t[2];c5.font={bold:true,size:8,color:{argb:'FF5F6B73'}};c6.value=t[3];c6.font={bold:true,size:16,color:{argb:NAVY}};c7.value=t[4];c7.font={size:9,color:{argb:'FF5F6B73'}};
-    [c5,c6,c7].forEach(function(c){fill(c,'FFEAF1F8');c.alignment={horizontal:'center',vertical:'middle'};});
+    [5,6,7].forEach(function(rr){ws.mergeCells(t[0]+rr+':'+t[1]+rr);});
+    var cl=ws.getCell(t[0]+'5'),cv=ws.getCell(t[0]+'6'),cn=ws.getCell(t[0]+'7');
+    cl.value=t[2];cl.font={bold:true,size:8,color:{argb:'FF7A8794'}};
+    cv.value=t[3];cv.font={bold:true,size:16,color:{argb:NAVY}};
+    cn.value=t[4];cn.font={size:8.5,color:{argb:'FF7A8794'}};
+    [cl,cv,cn].forEach(function(c){fill(c,'FFF3F6F9');c.alignment={horizontal:'center',vertical:'middle',wrapText:true};});
+    cl.border={top:{style:'medium',color:{argb:AMBER}},left:LNE,right:LNE};
+    cv.border={left:LNE,right:LNE};
+    cn.border={left:LNE,right:LNE,bottom:LNE};
   });
-  ws.getRow(6).height=26;
-  /* two-level header (rows 9-10) */
-  [['A9:A10',(PRO.rptGrp==='od'?'O.D / Equipment':(PRO.rptGrp==='proj'?'Project / Equipment':'Equipment / Capacity'))],['B9:C9','No. of Equipment'],['D9:D10','Benchmark'],['E9:F9','Utilization'],['G9:H9','Overtime (EGP)'],['I9:J9','Cost incl. OT (EGP)'],['K9:L9','Fuel (L)'],['M9:M10','Status']].forEach(function(m){ws.mergeCells(m[0]);ws.getCell(m[0].split(':')[0]).value=m[1];});
-  ws.getCell('B10').value='Owned';ws.getCell('C10').value='Rental';
-  [['E','F'],['G','H'],['I','J'],['K','L']].forEach(function(p){ws.getCell(p[0]+'10').value='Owned';ws.getCell(p[1]+'10').value='Rental';});
-  for(var hr=9;hr<=10;hr++)for(var hc=1;hc<=13;hc++){var h=ws.getCell(hr,hc);fill(h,hr===9?NAVY:TEAL);h.font={bold:true,color:{argb:'FFFFFFFF'},size:hr===9?10:9};h.alignment={horizontal:hc===1?'left':'center',vertical:'middle',wrapText:true};h.border={top:LNE,left:LNE,bottom:LNE,right:LNE};}
-  ws.getRow(9).height=22;ws.getRow(10).height=18;
-  if(PRO.rptGrp==='od')ws.getColumn(4).hidden=true;
-  var rn=11,gtRow=0;
-  function paint(c,k){
-    if(k==='rd'){fill(c,'FFF8D7DA');c.font=Object.assign({},c.font,{bold:true,color:{argb:'FFC62828'}});}
-    else if(k==='y'){fill(c,'FFFFF3CD');c.font=Object.assign({},c.font,{bold:true,color:{argb:'FF8A6D00'}});}
-    else if(k==='g'){fill(c,'FFD4EDDA');c.font=Object.assign({},c.font,{bold:true,color:{argb:'FF1A7F37'}});}
+  ws.getRow(6).height=26;ws.getRow(8).height=6;
+  /* ── header: Project + O.D next to it, then Owned / Rental / Total ── */
+  [['A9:A10','S.N'],['B9:B10','PROJECT'],['C9:C10','O.D'],['D9:F9','NO. OF EQUIPMENT'],['G9:I9','COST INCL. OVERTIME (EGP)'],['J9:L9','FUEL (L)']]
+    .forEach(function(m){ws.mergeCells(m[0]);ws.getCell(m[0].split(':')[0]).value=m[1];});
+  [['D10','OWNED'],['E10','RENTAL'],['F10','TOTAL'],['G10','OWNED'],['H10','RENTAL'],['I10','TOTAL'],['J10','OWNED'],['K10','RENTAL'],['L10','TOTAL']]
+    .forEach(function(x){ws.getCell(x[0]).value=x[1];});
+  for(var hr=9;hr<=10;hr++)for(var hc=1;hc<=12;hc++){
+    var h=ws.getCell(hr,hc);fill(h,hr===9?NAVY:(hc<=6?GREEN:(hc<=9?BLUE:'FF2C3E50')));
+    h.font={bold:true,size:hr===9?9.5:8.5,color:{argb:'FFFFFFFF'}};
+    h.alignment={horizontal:(hc===2?'left':(hc===1?'center':'center')),vertical:'middle',wrapText:true};
+    h.border={top:LNE,left:LNE,bottom:LNE,right:LNE};
   }
-  function stText(sev,tags,nobm){tags=tags||[];if(nobm&&!tags.length)return 'No B.M';return (sev===2&&tags.length)?tags.join(' · '):(sevTxt(sev)+(tags.length?' · '+tags.join(' · '):''));}
-  /* o: {kind,label,v:[13 values],cls:{col:class},sev,lvl,hide,collapsed} — kind decides the look */
-  function put(o){
-    var row=ws.getRow(rn),k=o.kind,bg={cat:'FFE3EDF2',pj:'FFE3EDF2',eq:'FFF3F7F9',cp:'FFFFFFFF',un:'FFFAFAFA',gt:'FFCFDBE2'}[k];
-    for(var c=1;c<=13;c++){
-      var cell=row.getCell(c),vv=o.v[c-1];if(vv===undefined||(typeof vv==='number'&&!isFinite(vv)))vv=null;cell.value=vv;fill(cell,bg);
-      cell.font={bold:(k==='cat'||k==='pj'||k==='eq'||k==='gt'),size:k==='un'?9:10,color:{argb:k==='un'?'FF5F6B73':'FF111111'}};
-      cell.border=k==='gt'?{top:{style:'medium',color:{argb:NAVY}},bottom:LNE,right:LNE}:{bottom:LNE,right:LNE};
-      cell.alignment={horizontal:c===1?'left':(c===13?'center':'right'),vertical:'middle',indent:c===1?({eq:1,cp:2,un:4}[k]||0):0};
-      if(c===2||c===3)cell.numFmt='#,##0';else if(c>=4&&c<=6)cell.numFmt='0%';else if(c>=7&&c<=12)cell.numFmt='#,##0';
-    }
-    if(k==='cat'||k==='pj'){var cl=row.getCell(1);fill(cl,'FF4F81BD');cl.font={bold:true,size:11,color:{argb:'FFFFFFFF'}};cl.alignment={horizontal:'center',vertical:'middle'};row.height=21;}
-    row.getCell(2).font=Object.assign({},row.getCell(2).font,{color:{argb:'FF1A7F37'}});row.getCell(3).font=Object.assign({},row.getCell(3).font,{color:{argb:'FF0B62C4'}});
-    Object.keys(o.cls||{}).forEach(function(c){paint(row.getCell(+c),o.cls[c]);});
-    var st=row.getCell(13);
-    if(k==='un'&&o.sev){var lb=row.getCell(1);lb.font=Object.assign({},lb.font,{bold:true,size:10,color:{argb:o.sev===2?'FFC62828':'FF8A6D00'}});}
-    if(o.v[12]==='No B.M'){st.font=Object.assign({},st.font,{color:{argb:'FF6B7680'}});}
-    else if(o.sev===2){fill(st,'FFF8D7DA');st.font=Object.assign({},st.font,{bold:true,color:{argb:'FFC62828'}});}
-    else if(o.sev===1){fill(st,'FFFFF3CD');st.font=Object.assign({},st.font,{bold:true,color:{argb:'FF8A6D00'}});}
-    else if(o.v[12]){st.font=Object.assign({},st.font,{bold:true,color:{argb:'FF1A7F37'}});}
-    if(o.lvl)row.outlineLevel=o.lvl;if(o.hide)row.hidden=true;
-    if(k!=='gt'){
-      var lv=(k==='cat'||k==='pj')?1:(k==='eq'?2:(k==='cp'?(PRO.rptGrp==='eq'||!PRO.rptGrp?3:2):4)),ex=o.v.ex||[0,0,0,0];
-      row.getCell(14).value=lv;
-      row.getCell(15).value={formula:'IF(SUBTOTAL(3,$A'+rn+')=1,$N'+rn+',99)',result:lv};
-      row.getCell(16).value={formula:'IF($O'+rn+'=$P$9,1,0)',result:lv===1?1:0};
-      for(var q=0;q<4;q++)row.getCell(17+q).value=ex[q];
-    }
-    rn++;
-  }
-  function vals(label,O,R,bm,st){var a=[label,O.n_,R.n_,bm===null||bm===undefined?null:pv(bm),pv(O.util),pv(R.util),rd(O.ot),rd(R.ot),rd(O.cost),rd(R.cost),rd(O.fuel),rd(R.fuel),st||''];a.ex=[(O.uS||0)/100,O.uN||0,(R.uS||0)/100,R.uN||0];return a;}
-  function colsOf(k){return {5:k.uo,6:k.ur,7:k.oo,8:k.or,9:k.co,10:k.cr,11:k.fo,12:k.fr};}
-  function unitRows(g,lvl){
-    g.units.slice().sort(function(a,b){return b.cost-a.cost;}).forEach(function(u){
-      var O=u.side==='O',uc=unitCls(u,g,th),z=null,cls={};
-      if(!O&&!uc.sev)return;
-      cls[O?5:6]=uc.ut;cls[O?7:8]=uc.ot;cls[O?9:10]=uc.cost;cls[O?11:12]=uc.fuel;
-      var v=[(O?'Owned · ':'Rental · ')+u.code+' · '+u.project,O?1:z,O?z:1,z,O?pv(u.util):z,O?z:pv(u.util),O?rd(u.ot):z,O?z:rd(u.ot),O?rd(u.cost):z,O?z:rd(u.cost),O?rd(u.fuel):z,O?z:rd(u.fuel),uc.tags.length?sevTxt(uc.sev)+' · '+uc.tags.join(' · '):''];
-      v.ex=[O&&u.un?u.us/100:0,O?u.un:0,!O&&u.un?u.us/100:0,O?0:u.un];
-      put({kind:'un',label:v[0],v:v,cls:cls,sev:uc.tags.length?uc.sev:null,lvl:lvl,hide:true});
+  ws.getRow(9).height=20;ws.getRow(10).height=17;
+  /* ── one line per project (biggest spend first) ── */
+  var PL=rptProjList(d,bmLookup()).map(function(p){
+    var t=p.R.T;return {name:p.name,od:(p.od||'—'),on:t.O.n_,rn:t.R.n_,oc:t.O.cost,rc:t.R.cost,of:t.O.fuel,rf:t.R.fuel};
+  }).sort(function(a,b){return (b.oc+b.rc)-(a.oc+a.rc);});
+  var rn=11;
+  PL.forEach(function(p,i){
+    var row=ws.getRow(rn),z=(i%2===0?'FFFFFFFF':ZEBRA),own,ttl;
+    [i+1,p.name,p.od,p.on,p.rn,p.on+p.rn,Math.round(p.oc),Math.round(p.rc),Math.round(p.oc+p.rc),Math.round(p.of),Math.round(p.rf),Math.round(p.of+p.rf)].forEach(function(v,ci){
+      var cell=row.getCell(ci+1);cell.value=v;fill(cell,z);cell.border={bottom:LNE,right:LNE};
+      if(ci===0){cell.font={size:9,color:{argb:'FF8A94A0'}};cell.alignment={horizontal:'center',vertical:'middle'};}
+      else if(ci===1){cell.font={bold:true,size:10,color:{argb:NAVY}};cell.alignment={horizontal:'left',vertical:'middle',indent:1};}
+      else if(ci===2){cell.font={size:9,color:{argb:'FF6B7680'}};cell.alignment={horizontal:'center',vertical:'middle'};}
+      else{
+        own=(ci===3||ci===6||ci===9);ttl=(ci===5||ci===8||ci===11);
+        cell.numFmt='#,##0';cell.alignment={horizontal:'right',vertical:'middle'};
+        cell.font={bold:ttl,size:10,color:{argb:ttl?NAVY:(own?GREEN:BLUE)}};
+        if(ttl)fill(cell,(i%2===0?'FFEFF4F8':'FFE8EEF4'));
+      }
     });
+    row.height=17;rn++;
+  });
+  if(!PL.length){
+    ws.mergeCells('A11:'+LAST+'11');var nb=ws.getCell('A11');nb.value='No data for the selected filters.';nb.font={italic:true,color:{argb:'FF8A94A0'}};nb.alignment={horizontal:'center',vertical:'middle'};rn=12;
   }
-  function capRow(g,lbl,lvl,withUnits){
-    var tg=uniq(g.al.map(function(x){return x.tag;})),has=withUnits&&g.units.length>0;
-    put({kind:'cp',v:vals(lbl,g.O,g.R,g.bm,stText(g.sev,tg,g.bm===null)),cls:colsOf(cellCls(g.O,g.R,g.bm,th,g.al)),sev:g.sev,lvl:lvl});
-    if(has)unitRows(g,lvl+1);
-  }
-  /* Make everything above/below the table follow the Excel filter: Grand Total, KPI band and Summary are SUMPRODUCT formulas over the
-     visible rows of the shallowest visible level (helper columns N:T, hidden) — so filtering O.D / project / category re-calculates them live. */
-  function linkFilter(sr0){
-    if(!gtRow)return;
-    var F=11,L=gtRow-1,g=gtRow;
-    if(L<F)return;
-    var SW=function(c){return 'SUMPRODUCT($P$'+F+':$P$'+L+','+c+'$'+F+':'+c+'$'+L+')';};
-    var UO='IFERROR('+SW('$Q')+'/'+SW('$R')+',"")',UR='IFERROR('+SW('$S')+'/'+SW('$T')+',"")',UT='IFERROR(('+SW('$Q')+'+'+SW('$S')+')/('+SW('$R')+'+'+SW('$T')+'),"")';
-    function setF(addr,f,res,fmt){var c=ws.getCell(addr);c.value={formula:f,result:res};if(fmt)c.numFmt=fmt;}
-    ws.getCell('P9').value={formula:'IF(MIN($O$'+F+':$O$'+L+')=99,0,MIN($O$'+F+':$O$'+L+'))',result:1};
-    /* Grand Total row */
-    var cl=['B','C','','E','F','G','H','I','J','K','L'];
-    cl.forEach(function(c){
-      if(!c)return;
-      var f=(c==='E')?UO:(c==='F'?UR:SW(c)),val=ws.getCell(c+g).value;
-      setF(c+g,f,(val===undefined?null:val));
-    });
-    ws.getCell('A'+g).value='Grand Total (follows filter)';
-    /* KPI band */
-    setF('A6','TEXT(B'+g+',"#,##0")&" / "&TEXT(C'+g+',"#,##0")',FULL(T.O.n_)+' / '+FULL(T.R.n_));
-    setF('A7','"Total "&TEXT(B'+g+'+C'+g+',"#,##0")','Total '+FULL(T.O.n_+T.R.n_));
-    setF('B6','IFERROR(TEXT(E'+g+',"0%")&" / "&TEXT(F'+g+',"0%"),"—")',rpct(T.O.util,0)+' / '+rpct(T.R.util,0));
-    setF('E6','I'+g+'+J'+g,Math.round(tot),'#,##0');
-    setF('E7','"Rental share "&TEXT(IFERROR(J'+g+'/(I'+g+'+J'+g+'),0),"0%")','Rental share '+rpct(share,0));
-    setF('H6','G'+g+'+H'+g,Math.round(T.O.ot+T.R.ot),'#,##0');
-    setF('H7','TEXT(IFERROR((G'+g+'+H'+g+')/(I'+g+'+J'+g+'),0),"0.0%")&" of cost"',rpct(sm[4][3],1)+' of cost');
-    setF('K6','K'+g+'+L'+g,Math.round(T.O.fuel+T.R.fuel),'#,##0');
-    /* Summary and Conclusion (6 lines, same order as summaryLines) */
-    var S=[['B'+g,'C'+g,'B'+g+'+C'+g],['E'+g,'F'+g,UT],['G'+g,'H'+g,'G'+g+'+H'+g],['I'+g,'J'+g,'I'+g+'+J'+g],
-      ['IFERROR(G'+g+'/I'+g+',"")','IFERROR(H'+g+'/J'+g+',"")','IFERROR((G'+g+'+H'+g+')/(I'+g+'+J'+g+'),"")'],['K'+g,'L'+g,'K'+g+'+L'+g]];
-    S.forEach(function(r,i){var a=['B','E','H'],sl=summaryLines(T)[i];
-      r.forEach(function(f,j){var c=ws.getCell(a[j]+(sr0+i)),old=c.value;c.value={formula:f,result:(old===undefined?null:old)};});});
-    ws.autoFilter='A10:M'+L;
-    for(var hc=14;hc<=20;hc++)ws.getColumn(hc).hidden=true;
-    var nt=ws.getCell('A4');nt.value='ℹ KPIs, Grand Total and Summary follow the Excel filter (filter O.D / Project / Category from the header row).';nt.font={italic:true,size:8,color:{argb:'FF8A6D00'}};
-  }
-  if(R.flat.length){
-    if(PRO.rptGrp==='proj'||PRO.rptGrp==='od'){
-      (PRO.rptGrp==='od'?rptOdList(d,bmLookup()):rptProjList(d,bmLookup())).forEach(function(p){
-        var s=p.R.crit?p.R.crit+' Critical':(p.R.warn?p.R.warn+' Review':'OK');
-        put({kind:'pj',v:vals(p.name+' ('+p.od+(PRO.rptGrp==='od'?'':' · '+p.R.flat.length+' cap.')+')',p.R.T.O,p.R.T.R,null,s),sev:p.R.crit?2:(p.R.warn?1:0)});
-        if(PRO.rptGrp==='od')p.pjs.forEach(function(q){put({kind:'cp',v:vals(q.name,q.R.T.O,q.R.T.R,null,q.R.crit?q.R.crit+' Critical':(q.R.warn?q.R.warn+' Review':'OK')),sev:q.R.crit?2:(q.R.warn?1:0),lvl:1});});
-        else p.R.flat.slice().sort(function(a,b){return (b.O.cost+b.R.cost)-(a.O.cost+a.R.cost);}).forEach(function(g){capRow(g,g.lbl,1,false);});
-      });
-    }else{
-      R.cats.forEach(function(c){
-        put({kind:'cat',v:vals(c.cat,c.O,c.R,null,'')});
-        c.eqs.forEach(function(e){
-          put({kind:'eq',v:vals(e.eq+' ('+e.capList.length+' cap.)',e.O,e.R,e.bm,stText(e.sev,e.tags,e.bm===null)),cls:colsOf(cellCls(e.O,e.R,e.bm,th,e.al)),sev:e.sev});
-          e.capList.forEach(function(g){capRow(g,g.cap==='—'?'Unspecified capacity':g.cap,1,true);});
-        });
-      });
-    }
-    gtRow=rn;put({kind:'gt',v:vals('Grand Total',T.O,T.R,null,'')});
-  }
-  /* Summary and Conclusion — same sheet, right under the Grand Total */
-  if(R.flat.length){
-    rn+=2;
-    var SG=[['A','A'],['B','D'],['E','G'],['H','J']];
-    function srow(vals,kind){
-      SG.forEach(function(g,i){
-        if(g[0]!==g[1])ws.mergeCells(g[0]+rn+':'+g[1]+rn);
-        var c1=g[0].charCodeAt(0)-64,c2=g[1].charCodeAt(0)-64;
-        for(var c=c1;c<=c2;c++){var cell=ws.getCell(rn,c);fill(cell,kind==='h'?TEAL:(kind==='a'?'FFF3F7F9':'FFFFFFFF'));cell.border={top:LNE,left:LNE,bottom:LNE,right:LNE};
-          cell.font={bold:kind==='h'||i===0||i===3,size:10,color:{argb:kind==='h'?'FFFFFFFF':(i===1?'FF1A7F37':(i===2?'FF0B62C4':'FF111111'))}};
-          cell.alignment={horizontal:i===0?'left':'center',vertical:'middle'};}
-        var m=ws.getCell(rn,c1);m.value=vals[i].v;if(vals[i].f)m.numFmt=vals[i].f;
-      });
-      rn++;
-    }
-    ws.mergeCells('A'+rn+':J'+rn);var sh=ws.getCell('A'+rn);sh.value='Summary and Conclusion';fill(sh,NAVY);sh.font={bold:true,size:11,color:{argb:'FFFFFFFF'}};sh.alignment={horizontal:'center',vertical:'middle'};ws.getRow(rn).height=20;rn++;
-    srow([{v:'Description'},{v:'Owned'},{v:'Rental'},{v:'Total / Average'}],'h');
-    var sr0=rn;
-    summaryLines(T).forEach(function(r,i){
-      var pc=r[4]==='p',cv=function(v){return {v:(v===null||v===undefined||isNaN(v))?null:(pc?v/100:Math.round(v)),f:pc?'0.0%':'#,##0'};};
-      srow([{v:r[0]},cv(r[1]),cv(r[2]),cv(r[3])],i%2?'a':'w');
-    });
-    linkFilter(sr0);
-  }
-  [44,10,10,11,11,11,15,15,16,16,13,13,34].forEach(function(w,i){ws.getColumn(i+1).width=w;});
-  /* sheet 4 — recommendations (Arabic) */
-  var s4=wb.addWorksheet('التوصيات',{views:[{rightToLeft:true,state:'frozen',ySplit:5}]});head(s4,'الملاحظات والتوصيات — المطلوب عمله','G');
-  if(R.al.length){var AL=rptAlFlat(R.al);
-    s4.addTable({name:'Recommendations',ref:'A5',headerRow:true,totalsRow:false,style:{theme:'TableStyleMedium2',showRowStripes:true},columns:['م','الكاتيجوري','الأولوية','الجانب','المعدة / السعة','المشكلة','الإجراء المطلوب'].map(function(c){return {name:c,filterButton:true};}),rows:AL.map(function(x,i){var b=rptBrief(x);return [i+1,x.cat,(x.sev===2?'حرج':'راجع')+' · '+x.tag,SD_LBL[x.side||'B'],x.eq+(x.code?' — كود '+x.code:''),b.issue,b.action];})});
-    AL.forEach(function(x,i){var r=6+i;s4.getRow(r).alignment={wrapText:true,vertical:'top',horizontal:'right',readingOrder:'rtl'};var c=s4.getCell(r,3);c.font={bold:true,color:{argb:x.sev===2?'FFC62828':'FF8A6D00'}};fill(c,x.sev===2?'FFF8D7DA':'FFFFF3CD');
-      var sd=x.side||'B',c2=s4.getCell(r,4);c2.font={bold:true,color:{argb:sd==='O'?'FF1A7F37':(sd==='R'?'FF0B62C4':'FF6F42C1')}};fill(c2,sd==='O'?'FFDFF5E3':(sd==='R'?'FFDDEBFA':'FFEADFF8'));});
-  }else{s4.getCell('A5').value='مفيش بند عدّى الحدود المسموحة — مفيش إجراء مطلوب.';}
-  [6,22,18,16,34,55,32].forEach(function(w,i){s4.getColumn(i+1).width=w;});
-  /* sheet 5 — notes (Arabic) */
-  var s5=wb.addWorksheet('ملاحظات',{views:[{rightToLeft:true}]});head(s5,'طريقة قراءة التقرير','A');
-  [1,2,3].forEach(function(r){s5.getCell(r,1).alignment={horizontal:'right',vertical:'middle',readingOrder:'rtl'};});
-  var nt=s5.getCell(5,1);nt.value='طريقة قراءة التقرير والألوان';fill(nt,TEAL);nt.font={bold:true,size:12,color:{argb:'FFFFFFFF'}};nt.alignment={horizontal:'right',vertical:'middle',readingOrder:'rtl',indent:1};s5.getRow(5).height=24;
-  notesAr(R).forEach(function(t,i){var c=s5.getCell(6+i,1);c.value=(i+1)+'.  '+t;fill(c,i%2?'FFF3F7F9':'FFFFFFFF');c.font={size:11,color:{argb:'FF111111'}};c.border={bottom:LNE,left:LNE,right:LNE};c.alignment={wrapText:true,vertical:'middle',horizontal:'right',readingOrder:'rtl',indent:1};s5.getRow(6+i).height=Math.max(24,Math.ceil(t.length/105)*20);});s5.getColumn(1).width=120;
-  wb.xlsx.writeBuffer().then(function(buf){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='PMV_Equipment_Report.xlsx';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Excel exported','success');});
+  /* ── TOTAL row ── */
+  var tr=ws.getRow(rn);
+  [['A',null],['B','TOTAL'],['C',PL.length+' projects'],['D',T.O.n_],['E',T.R.n_],['F',T.O.n_+T.R.n_],
+   ['G',Math.round(T.O.cost)],['H',Math.round(T.R.cost)],['I',Math.round(tot)],['J',Math.round(T.O.fuel)],['K',Math.round(T.R.fuel)],['L',Math.round(tf)]
+  ].forEach(function(x){
+    var cell=tr.getCell(x[0].charCodeAt(0)-64);cell.value=x[1];fill(cell,GOLDBG);
+    cell.border={top:{style:'medium',color:{argb:NAVY}},bottom:{style:'medium',color:{argb:NAVY}},left:LNE,right:LNE};
+    cell.font={bold:true,size:10.5,color:{argb:NAVY}};
+    cell.alignment={horizontal:(x[0]==='B'?'left':(x[0]==='C'?'center':'right')),vertical:'middle',indent:x[0]==='B'?1:0};
+    if(x[0]>='D')cell.numFmt='#,##0';
+  });
+  tr.height=22;
+  /* ── footnote ── */
+  var fnr=rn+2;ws.mergeCells('A'+fnr+':'+LAST+fnr);
+  var ntf=ws.getCell('A'+fnr);
+  ntf.value='Cost incl. overtime  ·  Owned count = Master Owned units  ·  Rental count = top monthly quantity  ·  “Deduct” rows excluded'+(R.excl?' ('+R.excl+' rows)':'')+'.';
+  ntf.font={italic:true,size:8.5,color:{argb:'FF8A94A0'}};ntf.alignment={horizontal:'left',vertical:'middle',indent:1};
+  /* ── widths, bars, printing ── */
+  [5,34,16,11,11,11,15,15,15,12,12,12].forEach(function(w,i){ws.getColumn(i+1).width=w;});
+  if(PL.length)ws.addConditionalFormatting({ref:'I11:I'+(rn-1),rules:[{type:'dataBar',cfvo:[{type:'min'},{type:'max'}],color:{argb:'FFF0A500'}}]});
+  ws.pageSetup.printTitlesRow='9:10';
+  /* ── notes sheet (same methodology notes as before) ── */
+  var s5=wb.addWorksheet('ملاحظات',{views:[{rightToLeft:true}]});
+  s5.getCell('A1').value='H.A Construction — Support Division, PMV Department';s5.getCell('A1').font={bold:true,size:11};
+  s5.getCell('A2').value='طريقة قراءة التقرير';s5.getCell('A2').font={bold:true,size:14};
+  s5.getCell('A3').value=f+' · '+new Date().toLocaleDateString('en-GB');s5.getCell('A3').font={italic:true,color:{argb:'FF555555'}};
+  [1,2,3].forEach(function(rr){s5.getCell(rr,1).alignment={horizontal:'right',vertical:'middle',readingOrder:'rtl'};});
+  var nth=s5.getCell(5,1);nth.value='طريقة قراءة التقرير والألوان';fill(nth,NAVY);nth.font={bold:true,size:12,color:{argb:'FFFFFFFF'}};nth.alignment={horizontal:'right',vertical:'middle',readingOrder:'rtl',indent:1};s5.getRow(5).height=24;
+  notesAr(R).forEach(function(t,i){
+    var c=s5.getCell(6+i,1);c.value=(i+1)+'.  '+t;fill(c,i%2?'FFF3F7F9':'FFFFFFFF');c.font={size:11,color:{argb:'FF111111'}};
+    c.border={bottom:LNE,left:LNE,right:LNE};c.alignment={wrapText:true,vertical:'middle',horizontal:'right',readingOrder:'rtl',indent:1};
+    s5.getRow(6+i).height=Math.max(24,Math.ceil(t.length/105)*20);
+  });
+  s5.getColumn(1).width=120;
+  wb.xlsx.writeBuffer().then(function(buf){
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download='PMV_Equipment_Report.xlsx';document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);toast('Excel exported','success');
+  });
 }
 
 /* ═══ tabs engine ═══ */
