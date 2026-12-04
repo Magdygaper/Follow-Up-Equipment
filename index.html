@@ -17,7 +17,7 @@ if(bad){
 })();
 </script>
 
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebaseappcheck.googleapis.com; frame-src https://*.firebaseapp.com https://www.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
@@ -25,11 +25,6 @@ if(bad){
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HAC · PMV Integrated System</title>
-<meta name="description" content="HAC · PMV Integrated System — Fleet, Follow-Up, Reports, Fuel Watchlist">
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -1425,9 +1420,9 @@ body:not(.is-viewer) .rd-admin{display:inline-flex !important;}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
 
 <!-- ═══════════════════════════════════════════════════════════
      HAC — GLOBAL NAME CANONICALIZER  (O.D / Project / Category / Equipment / Subcontractor)
@@ -18783,11 +18778,11 @@ var A=window.HAC_AGENT;
 /* ══════════ 0) الإعدادات — غيّر من هنا بس ══════════ */
 var CFG={
   sdkVersion:'13.4.0',
-  models:['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.5-flash-lite'], /* الأول أساسي، والباقي بدائل */
-  maxToolRounds:8,                  /* أقصى عدد جولات أدوات في الرد الواحد */
-  maxToolChars:6000,                /* أقصى طول نتيجة أداة بتتبعت للموديل */
+  models:['gemini-3.5-flash-lite','gemini-4-hydrogen','gemini-3.8-flash'], /* gemini-3.5-flash-lite أولاً — الأخف والأسرع، والباقي بدائل */
+  maxToolRounds:4,                  /* أقصى عدد جولات أدوات في الرد الواحد (اختُصِر للسرعة) */
+  maxToolChars:3000,                /* أقصى طول نتيجة أداة بتتبعت للموديل (اختُصِر للسرعة) */
   maxHistoryTurns:40,               /* بعدها بتبدأ محادثة جديدة (الذاكرة بتتصفّر) */
-  maxOutputTokens:8192,             /* ردود أطول من غير قطع */
+  maxOutputTokens:2048,             /* ردود أقصر — أسرع */
   temperature:0.25,
   stream:true,                      /* الرد بيظهر حرف بحرف */
   retries:1,                        /* إعادة واحدة على أخطاء الشبكة — الازدحام بيتعالج بالتنقل مش بالإعادة */
@@ -19118,7 +19113,7 @@ function makeModel(aiMod,ai,name){
     model:name,
     systemInstruction:LLM.sys,
     tools:[{ functionDeclarations:LLM.tools }],
-    generationConfig:{ temperature:CFG.temperature, maxOutputTokens:CFG.maxOutputTokens }
+    generationConfig:{ temperature:CFG.temperature, maxOutputTokens:CFG.maxOutputTokens, thinkingConfig:{ thinkingBudget: 0 } }
   });
 }
 /* السيرفر بيقول إن الموديل مزحوم/مش متاح دلوقتي — مش غلطة في الكود ولا في التوكن */
