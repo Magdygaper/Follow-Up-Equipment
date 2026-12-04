@@ -2370,23 +2370,76 @@ window.clearAccessHistory = function() {
 };
 
 // LOAD DATA
-function _sg(q, essential){
-  return q.get().catch(function(e){
-    console.warn('[loadData] server read failed ('+(e&&e.code||e)+') - trying local cache');
-    return q.get({source:'cache'}).catch(function(){
+var HAC_LOAD_TIMEOUT = 8000;
+function _hacBanner(html){
+  var b=document.getElementById('hac-load-banner');
+  if(!html){ if(b) b.remove(); return; }
+  if(!b){
+    b=document.createElement('div'); b.id='hac-load-banner';
+    b.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9999;max-width:min(780px,92vw);background:#2d1f05;border:1px solid #f0a500;color:#ffd277;padding:10px 14px;border-radius:10px;font:13px/1.55 Inter,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.55);direction:ltr';
+    document.body.appendChild(b);
+  }
+  b.innerHTML=html;
+}
+function _hacBtns(){
+  var st='margin:8px 6px 0 0;padding:4px 12px;border-radius:7px;border:1px solid #f0a500;background:transparent;color:#f0a500;cursor:pointer;font:600 12px Inter,sans-serif';
+  return '<div><button style="'+st+'" onclick="hacRetry()">Retry</button><button style="'+st+'" onclick="hacRunDiag()">Diagnose</button><button style="'+st+'" onclick="_hacBanner(\'\')">Dismiss</button></div>';
+}
+function hacRetry(){ _hacBanner('<b>Retrying...</b>'); loadData(); }
+function hacDiag(){
+  var out=['Signed in: '+(auth.currentUser?auth.currentUser.email:'NO'),'Browser online: '+navigator.onLine];
+  var pid=(typeof mainConfig!=='undefined'&&mainConfig.projectId)||'', key=(typeof mainConfig!=='undefined'&&mainConfig.apiKey)||'';
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null, t0=Date.now();
+  var tm=setTimeout(function(){ try{ ctl&&ctl.abort(); }catch(e){} },6000);
+  var net=fetch('https://firestore.googleapis.com/v1/projects/'+pid+'/databases/(default)/documents/equipment?pageSize=1&key='+encodeURIComponent(key),{signal:ctl?ctl.signal:undefined})
+    .then(function(r){ clearTimeout(tm); out.push('Firestore server reachable: HTTP '+r.status+' ('+(Date.now()-t0)+' ms)'+((r.status===401||r.status===403)?' - the server answers (401/403 is normal for this anonymous probe)':'')); })
+    .catch(function(e){ clearTimeout(tm); out.push('Firestore server NOT reachable: '+((e&&e.name==='AbortError')?'no answer in 6s':'blocked by network / extension / firewall / ad-blocker')); });
+  var cache=db.collection('equipment').get({source:'cache'})
+    .then(function(sn){ out.push('Local cache: '+sn.size+' equipment records'); })
+    .catch(function(e){ out.push('Local cache: unavailable ('+(e&&e.code||e)+')'); });
+  return Promise.all([net,cache]).then(function(){ return out; });
+}
+function hacRunDiag(){
+  _hacBanner('<b>Running diagnostics...</b>');
+  hacDiag().then(function(out){
+    var csp=(window.__CSP&&window.__CSP.length)?('<br>CSP blocked: '+window.__CSP.slice(0,5).join(' | ')):'';
+    _hacBanner('<b>Diagnostics</b><pre style="white-space:pre-wrap;margin:6px 0 0;font:12px JetBrains Mono,monospace;color:#ffe3a3">'+out.join('\n')+'</pre>'+csp+_hacBtns());
+  });
+}
+function _hacLoadNote(results){
+  var iss=window.__hacLoadIssues||[];
+  if(!iss.length){ _hacBanner(''); return; }
+  _hacBanner('<b>Live data did not answer</b> ('+iss.join(', ')+') - showing the <b>cached copy</b> ('+results[0].docs.length+' equipment records). It may be out of date.'+_hacBtns());
+}
+function _hacLoadFail(err){
+  var why=(err&&(err.code||err.message))||'unknown';
+  _hacBanner('<b>Equipment data could not be loaded</b> ('+why+').<br>No live answer from Firestore and nothing in the local cache.'+_hacBtns());
+}
+function _sg(q, essential, label){
+  return new Promise(function(res,rej){
+    var timer=setTimeout(function(){ rej({code:'timeout',message:'no answer from Firestore in '+(HAC_LOAD_TIMEOUT/1000)+'s'}); }, HAC_LOAD_TIMEOUT);
+    q.get().then(function(v){ clearTimeout(timer); res(v); }, function(e){ clearTimeout(timer); rej(e); });
+  }).catch(function(e){
+    (window.__hacLoadIssues=window.__hacLoadIssues||[]).push((label||'?')+': '+((e&&e.code)||e));
+    console.warn('[loadData] '+(label||'')+' server read failed ('+((e&&e.code)||e)+') - trying local cache');
+    return q.get({source:'cache'}).then(function(v){
+      if(essential && !v.docs.length) throw e;
+      return v;
+    }).catch(function(e2){
       if(essential) throw e;
-      console.warn('[loadData] optional collection unavailable');
       return {docs:[], empty:true, _failed:true};
     });
   });
 }
 function loadData() {
+  window.__hacLoadIssues = [];
   document.getElementById('table-loading').style.display = 'block';
   Promise.all([
-    _sg(db.collection('equipment').orderBy('sn', 'asc'), true),
-    _sg(db.collection('transfers').orderBy('timestamp', 'desc'), false),
-    _sg(db.collection('followup').orderBy('sn', 'asc'), false)
+    _sg(db.collection('equipment').orderBy('sn', 'asc'), true, 'equipment'),
+    _sg(db.collection('transfers').orderBy('timestamp', 'desc'), false, 'transfers'),
+    _sg(db.collection('followup').orderBy('sn', 'asc'), false, 'followup')
   ]).then(function(results) {
+    _hacLoadNote(results);
     allEquipment = results[0].docs.map(function(d){ return Object.assign({id: d.id}, d.data()); });
     allEquipment = allEquipment.filter(function(e){ return (e.fleet||'') !== 'jv'; });
     hacNormalizeOd(allEquipment);
@@ -2417,6 +2470,7 @@ function loadData() {
     populateProjectSuggestions();
   }).catch(function(err){
     console.error(err);
+    _hacLoadFail(err);
     document.getElementById('table-loading').style.display = 'none';
     if(err.code === 'resource-exhausted') {
       toast('⚠\ufe0f Firebase Daily Quota Exceeded. Reading local cache.', 'error');
