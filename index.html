@@ -18893,7 +18893,7 @@ function lockRender(fn){
   finally{ setTimeout(function(){ LOCK=Math.max(0,LOCK-1); },80); }
 }
 var RAF = window.requestAnimationFrame || function(f){ return setTimeout(f,16); };
-var Q={}, scheduled=false;
+var Q={}, scheduled=false, FLUSHING=false;
 function schedule(name){
   Q[name]=1;
   if(scheduled) return;
@@ -18902,7 +18902,16 @@ function schedule(name){
     scheduled=false;
     var names=Object.keys(Q); Q={};
     lockRender(function(){
-      names.forEach(function(n){ try{ var f=window[n]; if(typeof f==='function') f(); }catch(e){} });
+      FLUSHING=true;
+      try{
+        names.forEach(function(n){
+          try{
+            var f=window[n];
+            if(f && f.__orig) f=f.__orig;   /* شغّل الدالة الأصلية مش الـ wrapper */
+            if(typeof f==='function') f();
+          }catch(e){ console.error('[PERF] '+n+' failed:',e); }
+        });
+      } finally { FLUSHING=false; }
     });
   });
 }
@@ -18911,7 +18920,7 @@ function schedule(name){
  'renderMgmtRow','updateWsTicker','renderWsMonthly'].forEach(function(n){
   var o=window[n];
   if(typeof o!=='function' || o.__v5) return;
-  var w=function(){ schedule(n); };
+  var w=function(){ if(FLUSHING) return o.apply(this,arguments); schedule(n); };
   w.__v5=1; w.__orig=o;
   try{ window[n]=w; }catch(e){}
 });
