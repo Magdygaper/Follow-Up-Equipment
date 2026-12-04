@@ -18071,13 +18071,43 @@ tool('fleet_stats','إحصائيات الأسطول (عدد/دول/فئات/مش
   return {text:'📊 **'+(KB.fleets[a.fleet||'all']||'All')+'**\n• Total: **'+fl.length+'** معدة\n• Projects: **'+Object.keys(projs).length+'**\n• O.D Engineers: **'+Object.keys(ods).length+'**\n\n**Top Categories:**\n'+top.join('\n'),data:{total:fl.length,cats:cats}};
 });
 
-tool('find_equipment','بحث عن معدة بالكود/الاسم/المشروع','read',function(a){
+tool('find_equipment','بحث عن معدة بالكود/SAP/الاسم/المشروع في Fleet + Master Rental + Master Owned + Rental Database','read',function(a){
   var q=norm(a.query||a.code||''); if(!q)return{text:'اكتب كود أو اسم المعدة'};
-  var hits=eqAll().filter(function(e){ return [e.code,e.sap,e.equipment,e.brand,e.project].some(function(v){return norm(v).indexOf(q)>-1;}); }).slice(0,15);
-  if(!hits.length)return{text:'❌ مفيش نتيجة لـ "'+a.query+'" في الـ Fleet'};
-  var rows=hits.map(function(e){ var hm=''; try{ if(window.hmLast){var p=hmLast(e.code); if(p)hm=' | H/M: '+nfmt(p.e)+' ('+p.label+')';} }catch(x){}
-    return '• **'+esc(e.equipment)+'** `'+esc(e.code||'—')+'`\n  📍 '+esc(e.project||'—')+' | 👷 '+esc(e.od||'—')+' | '+esc(e.brand||'')+' '+esc(e.year||'')+hm; });
-  return {text:'🔎 **'+hits.length+'** نتيجة:\n\n'+rows.join('\n\n'),data:hits};
+  function match(r,keys){ return keys.some(function(k){ return norm(r[k]).indexOf(q)>-1; }); }
+  var out=[], all=[];
+  /* 1) Fleet */
+  var fl=eqAll().filter(function(e){ return match(e,['code','sap','equipment','brand','project']); });
+  if(fl.length){
+    all=all.concat(fl);
+    out.push('🔎 **Fleet** — '+fl.length+' نتيجة:\n\n'+fl.slice(0,10).map(function(e){ var hm=''; try{ if(window.hmLast){var p=hmLast(e.code); if(p)hm=' | H/M: '+nfmt(p.e)+' ('+p.label+')';} }catch(x){}
+      return '• **'+esc(e.equipment)+'** `'+esc(e.code||'—')+'`\n  📍 '+esc(e.project||'—')+' | 👷 '+esc(e.od||'—')+' | '+esc(e.brand||'')+' '+esc(e.year||'')+hm; }).join('\n\n'));
+  }
+  /* 2) Master Rental — الـ SAP/Plant ممكن يتكرر لعدة سجلات، فبنجمّع حسب (معدة+مشروع+مقاول) */
+  var mr=mrAll().filter(function(r){ return match(r,['sap','plant','equipment','model','project','subcon','od']); });
+  if(mr.length){
+    all=all.concat(mr);
+    var g={}, order=[];
+    mr.forEach(function(r){ var k=[r.sap||r.plant,r.equipment,r.project,r.subcon].join('|'); if(!g[k]){ g[k]={r:r,n:0,last:''}; order.push(k); } g[k].n++; if((r.month||'')>g[k].last) g[k].last=r.month||''; });
+    out.push('🚛 **Master Rental** — '+mr.length+' سجل ('+order.length+' مجموعة):\n\n'+order.slice(0,10).map(function(k){ var x=g[k],r=x.r;
+      return '• **'+esc(r.equipment||'—')+'** `'+esc(r.sap||r.plant||'—')+'` '+esc(r.maincap||r.model||'')+'\n  📍 '+esc(r.project||'—')+' | 🏢 '+esc(r.subcon||'—')+' | 👷 '+esc(r.od||'—')+'\n  📅 '+x.n+' شهر'+(x.last?' (آخر: '+x.last+')':'')+(r.unitPrice?' | سعر: '+nfmt(r.unitPrice):''); }).join('\n\n'));
+  }
+  /* 3) Master Owned */
+  var mo=moAll().filter(function(r){ return match(r,['code','sap','equipment','model','project','od']); });
+  if(mo.length){
+    all=all.concat(mo);
+    out.push('🚜 **Master Owned** — '+mo.length+' سجل:\n\n'+mo.slice(0,8).map(function(r){ return '• **'+esc(r.equipment||'—')+'** `'+esc(r.code||'—')+'`\n  📍 '+esc(r.project||'—')+' | 👷 '+esc(r.od||'—'); }).join('\n\n'));
+  }
+  /* 4) Rental Database */
+  var rd=rdAll().filter(function(r){ return match(r,['plant','item','model','vendor','project','contract']); });
+  if(rd.length){
+    all=all.concat(rd);
+    out.push('💲 **Rental Database** — '+rd.length+' سجل:\n\n'+rd.slice(0,6).map(function(r){ return '• **'+esc(r.item||'—')+'** '+esc(r.model||'')+' `'+esc(r.plant||'—')+'`\n  🏢 '+esc(r.vendor||'—')+' | 📍 '+esc(r.project||'—'); }).join('\n\n'));
+  }
+  if(!out.length){
+    var empty=[]; if(!mrAll().length)empty.push('Master Rental'); if(!moAll().length)empty.push('Master Owned'); if(!rdAll().length)empty.push('Rental Database');
+    return {text:'❌ مفيش نتيجة لـ "'+esc(a.query)+'" في الـ Fleet'+(empty.length?'\n⚠️ دول لسه متحمّلوش (افتح صفحتهم مرة): '+empty.join(' / '):'')};
+  }
+  return {text:out.join('\n\n———\n\n'),data:all.slice(0,50)};
 });
 
 tool('project_equipment','معدات مشروع معين','read',function(a){
@@ -18356,7 +18386,7 @@ function parseIntent(text){
   // project equipment
   if(/مشروع|project/.test(t))return{tool:'project_equipment',args:{project:grab(/مشروع\s+(.+)$/i)||grab(/project\s+(.+)$/i)||''}};
   // equipment search (codes like EQ-123, EX-05...)
-  var codeM=raw.match(/\b([A-Za-z]{1,5}[\-–]?\d{2,6})\b/);
+  var codeM=raw.match(/\b([A-Za-z]{1,5}[\-–]?\d{2,6})\b/)||raw.match(/^\s*(\d{3,6})\s*$/);
   if(codeM)return{tool:'find_equipment',args:{query:codeM[1]}};
   if(/(كام معدة|عدد|كم|count|stats|احصائ|إحصائ|ملخص الاسطول|fleet)/.test(t))return{tool:'fleet_stats',args:{fleet:'all'}};
   // fallback: search everything
@@ -19153,6 +19183,7 @@ function fastPath(text){
       return execTool(S.tool,args).then(function(x){ return {text:x,fast:true}; });
     }
   }
+  var num=text.match(/^\s*(\d{3,6})\s*$/); if(num) return execTool('find_equipment',{query:num[1]}).then(function(x){return {text:x,fast:true};});
   var code=text.match(/\b([A-Za-z]{1,5}[-\u2013]?\d{2,6})\b/);
   if(code && t.length<25) return execTool('find_equipment',{query:code[1]}).then(function(x){return {text:x,fast:true};});
   return null;
