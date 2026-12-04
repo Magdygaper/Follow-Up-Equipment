@@ -18778,11 +18778,11 @@ var A=window.HAC_AGENT;
 /* ══════════ 0) الإعدادات — غيّر من هنا بس ══════════ */
 var CFG={
   sdkVersion:'13.4.0',
-  models:['gemini-3.5-flash-lite','gemini-4-hydrogen','gemini-3.8-flash'], /* gemini-3.5-flash-lite أولاً — الأخف والأسرع، والباقي بدائل */
-  maxToolRounds:4,                  /* أقصى عدد جولات أدوات في الرد الواحد (اختُصِر للسرعة) */
-  maxToolChars:3000,                /* أقصى طول نتيجة أداة بتتبعت للموديل (اختُصِر للسرعة) */
+  models:['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.5-flash-lite'], /* الأول أساسي، والباقي بدائل */
+  maxToolRounds:8,                  /* أقصى عدد جولات أدوات في الرد الواحد */
+  maxToolChars:6000,                /* أقصى طول نتيجة أداة بتتبعت للموديل */
   maxHistoryTurns:40,               /* بعدها بتبدأ محادثة جديدة (الذاكرة بتتصفّر) */
-  maxOutputTokens:2048,             /* ردود أقصر — أسرع */
+  maxOutputTokens:8192,             /* ردود أطول من غير قطع */
   temperature:0.25,
   stream:true,                      /* الرد بيظهر حرف بحرف */
   retries:1,                        /* إعادة واحدة على أخطاء الشبكة — الازدحام بيتعالج بالتنقل مش بالإعادة */
@@ -19113,7 +19113,7 @@ function makeModel(aiMod,ai,name){
     model:name,
     systemInstruction:LLM.sys,
     tools:[{ functionDeclarations:LLM.tools }],
-    generationConfig:{ temperature:CFG.temperature, maxOutputTokens:CFG.maxOutputTokens, thinkingConfig:{ thinkingBudget: 0 } }
+    generationConfig:{ temperature:CFG.temperature, maxOutputTokens:CFG.maxOutputTokens }
   });
 }
 /* السيرفر بيقول إن الموديل مزحوم/مش متاح دلوقتي — مش غلطة في الكود ولا في التوكن */
