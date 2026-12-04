@@ -18071,6 +18071,17 @@ tool('fleet_stats','إحصائيات الأسطول (عدد/دول/فئات/مش
   return {text:'📊 **'+(KB.fleets[a.fleet||'all']||'All')+'**\n• Total: **'+fl.length+'** معدة\n• Projects: **'+Object.keys(projs).length+'**\n• O.D Engineers: **'+Object.keys(ods).length+'**\n\n**Top Categories:**\n'+top.join('\n'),data:{total:fl.length,cats:cats}};
 });
 
+/* Master Rental: الـ SAP رقم عقد/مادة بيتشارك فيه أكتر من معدة — فبنجمّع البنود حسب (معدة+موديل+سعة+مشروع+مقاول) */
+function mrLines(rows){
+  var g={}, order=[];
+  rows.forEach(function(r){ var k=[r.equipment,r.model,r.maincap,r.project,r.subcon].map(norm).join('|');
+    if(!g[k]){ g[k]={r:r,last:r,n:0,qty:0}; order.push(k); }
+    g[k].n++; if((+r.qty||0)>g[k].qty) g[k].qty=+r.qty||0;
+    if((r.month||'')>(g[k].last.month||'')) g[k].last=r; });
+  order.sort(function(x,y){ return (g[y].last.month||'').localeCompare(g[x].last.month||''); });
+  return order.map(function(k){ return g[k]; });
+}
+function mrIsContract(rows,q){ return rows.length && rows.every(function(r){ return norm(r.sap)===q || norm(r.plant)===q; }); }
 tool('find_equipment','بحث عن معدة بالكود/SAP/الاسم/المشروع في Fleet + Master Rental + Master Owned + Rental Database','read',function(a){
   var q=norm(a.query||a.code||''); if(!q)return{text:'اكتب كود أو اسم المعدة'};
   function match(r,keys){ return keys.some(function(k){ return norm(r[k]).indexOf(q)>-1; }); }
@@ -18082,14 +18093,13 @@ tool('find_equipment','بحث عن معدة بالكود/SAP/الاسم/المش
     out.push('🔎 **Fleet** — '+fl.length+' نتيجة:\n\n'+fl.slice(0,10).map(function(e){ var hm=''; try{ if(window.hmLast){var p=hmLast(e.code); if(p)hm=' | H/M: '+nfmt(p.e)+' ('+p.label+')';} }catch(x){}
       return '• **'+esc(e.equipment)+'** `'+esc(e.code||'—')+'`\n  📍 '+esc(e.project||'—')+' | 👷 '+esc(e.od||'—')+' | '+esc(e.brand||'')+' '+esc(e.year||'')+hm; }).join('\n\n'));
   }
-  /* 2) Master Rental — الـ SAP/Plant ممكن يتكرر لعدة سجلات، فبنجمّع حسب (معدة+مشروع+مقاول) */
+  /* 2) Master Rental — الرقم ده غالبًا رقم عقد، فبنعرض بنود العقد كلها */
   var mr=mrAll().filter(function(r){ return match(r,['sap','plant','equipment','model','project','subcon','od']); });
   if(mr.length){
     all=all.concat(mr);
-    var g={}, order=[];
-    mr.forEach(function(r){ var k=[r.sap||r.plant,r.equipment,r.project,r.subcon].join('|'); if(!g[k]){ g[k]={r:r,n:0,last:''}; order.push(k); } g[k].n++; if((r.month||'')>g[k].last) g[k].last=r.month||''; });
-    out.push('🚛 **Master Rental** — '+mr.length+' سجل ('+order.length+' مجموعة):\n\n'+order.slice(0,10).map(function(k){ var x=g[k],r=x.r;
-      return '• **'+esc(r.equipment||'—')+'** `'+esc(r.sap||r.plant||'—')+'` '+esc(r.maincap||r.model||'')+'\n  📍 '+esc(r.project||'—')+' | 🏢 '+esc(r.subcon||'—')+' | 👷 '+esc(r.od||'—')+'\n  📅 '+x.n+' شهر'+(x.last?' (آخر: '+x.last+')':'')+(r.unitPrice?' | سعر: '+nfmt(r.unitPrice):''); }).join('\n\n'));
+    var L=mrLines(mr), isC=mrIsContract(mr,q);
+    out.push('🚛 **Master Rental** — '+(isC?'عقد `'+esc(a.query)+'`: ':'')+mr.length+' سجل ('+L.length+' بند):\n\n'+L.slice(0,12).map(function(x){ var r=x.r;
+      return '• **'+esc(r.equipment||'—')+'** '+esc(r.maincap||r.model||'')+(isC?'':' — عقد `'+esc(r.sap||r.plant||'—')+'`')+'\n  📍 '+esc(r.project||'—')+' | 🏢 '+esc(r.subcon||'—')+' | 👷 '+esc(r.od||'—')+'\n  📅 '+x.n+' شهر'+(x.last.month?' (آخر: '+x.last.month+')':'')+(x.qty?' | كمية: '+x.qty:''); }).join('\n\n')+(L.length>12?'\n\n… و'+(L.length-12)+' بند كمان':''));
   }
   /* 3) Master Owned */
   var mo=moAll().filter(function(r){ return match(r,['code','sap','equipment','model','project','od']); });
@@ -18179,12 +18189,39 @@ tool('low_hm','المعدات قليلة التشغيل (Low H/M)','read',functi
   return {text:'ميزة Low H/M مش محملة دلوقتي'};
 });
 
-tool('rate_lookup','سعر سوق معدة من Rental Database','read',function(a){
-  var list=rdAll(); if(!list.length)return{text:'⏳ افتح صفحة Rental Database الأول عشان تتحمل الأسعار'};
-  var q=norm(a.query||a.equipment||'');
-  var hits=list.filter(function(r){return norm(r.item).indexOf(q)>-1||norm(r.model).indexOf(q)>-1;}).slice(0,10);
-  if(!hits.length)return{text:'مفيش سعر مسجل لـ "'+a.query+'"'};
-  return {text:'💲 **أسعار السوق — '+a.query+':**\n'+hits.map(function(r){return '• '+esc(r.item)+' '+esc(r.model||'')+' — **'+nfmt(r.cost)+' EGP/'+esc(r.rateL||'day')+'**'+(r.note?'\n  📝 '+esc(r.note):'')+'\n  '+esc(r.vendor||'')+' | '+esc(r.project||'')+' | '+esc(r.dateLabel||r.date||'');}).join('\n')};
+function _wait(pr,ms){ return Promise.race([Promise.resolve(pr).catch(function(){}), new Promise(function(r){ setTimeout(r,ms); })]); }
+tool('rate_lookup','سعر معدة (بالكود/SAP أو الاسم) من Master Rental + Rental Database — بيحمّل البيانات لوحده','read',function(a){
+  var raw=a.query||a.equipment||a.code||''; var q=norm(raw);
+  if(!q)return{text:'اكتب كود أو اسم المعدة'};
+  /* تحميل البيانات تلقائيًا — مش لازم تكون واقف على الصفحة */
+  var jobs=[];
+  if(!mrAll().length && window.MR && MR.load) jobs.push(_wait(MR.load(),8000));
+  if(admin() && !rdAll().length && window.rdAllRows) jobs.push(_wait(window.rdAllRows(),10000));
+  return Promise.all(jobs).then(function(){
+    var out=[], names={};
+    /* 1) Master Rental: السعر الفعلي — الرقم غالبًا رقم عقد فيه أكتر من بند */
+    var mr=mrAll().filter(function(r){ return [r.sap,r.plant,r.equipment,r.model].some(function(v){return norm(v).indexOf(q)>-1;}); });
+    if(mr.length){
+      var L=mrLines(mr), isC=mrIsContract(mr,q);
+      L.forEach(function(x){ if(x.r.equipment) names[norm(x.r.equipment)]=x.r.equipment; });
+      out.push('💰 **سعر الإيجار الفعلي (Master Rental)**'+(isC?' — عقد `'+esc(raw)+'` ('+L.length+' بند)':'')+'\n\n'+L.slice(0,10).map(function(x){ var r=x.last, price=+r.unitPrice||0;
+        return '• **'+esc(r.equipment||'—')+'** '+esc(r.maincap||r.model||'')+(isC?'':' — عقد `'+esc(r.sap||r.plant||'—')+'`')+'\n  '+(price?'**'+nfmt(price)+' EGP'+(r.uom?' / '+esc(r.uom):'')+'**':'السعر مش مسجل في الصف')+'\n  🏢 '+esc(r.subcon||'—')+' | 📍 '+esc(r.project||'—')+(r.month?' | 📅 '+esc(r.month):''); }).join('\n\n')+(L.length>10?'\n\n… و'+(L.length-10)+' بند كمان':''));
+    }
+    /* 2) Rental Database: أسعار السوق (للأدمن فقط) */
+    var rdAllRows_=rdAll();
+    if(rdAllRows_.length){
+      var nm=Object.keys(names);
+      var hits=rdAllRows_.filter(function(r){
+        if([r.plant,r.item,r.model,r.contract].some(function(v){return norm(v).indexOf(q)>-1;})) return true;
+        return nm.some(function(n){ return norm(r.item).indexOf(n)>-1; });
+      }).slice(0,8);
+      if(hits.length) out.push('💲 **أسعار السوق (Rental Database)**\n\n'+hits.map(function(r){return '• '+esc(r.item)+' '+esc(r.model||'')+' — **'+nfmt(r.cost)+' EGP/'+esc(r.rateL||'day')+'**'+(r.note?'\n  📝 '+esc(r.note):'')+'\n  '+esc(r.vendor||'')+' | '+esc(r.project||'')+' | '+esc(r.dateLabel||r.date||'');}).join('\n\n'));
+    } else if(!admin()){
+      out.push('🔒 أسعار السوق (Rental Database) متاحة للأدمن بس.');
+    }
+    if(!out.length) return {text:'مفيش سعر مسجل لـ "'+esc(raw)+'" في Master Rental ولا Rental Database'};
+    return {text:out.join('\n\n———\n\n')};
+  });
 });
 
 tool('transfer_history','تاريخ تحويلات معدة','read',function(a){
@@ -18652,7 +18689,7 @@ function parseV2(raw){
   if(/(طلب صيانة|طلب ورشة|maintenance request|ودّي الورشة|ودي الورشة)/.test(t))return{tool:'ws_request',args:{code:grab(raw,/(?:كود|code)\s*([A-Za-z0-9\-]+)/i)||'',equipment:grab(raw,/(?:معدة|صيانة)\s+(.+?)(?:\s+ل|$)/i)||'',to:grab(raw,/(?:لمشروع|ل|to)\s+(.+)$/i)||''}};
   if(/(مهندس|engineer|رقم|موبايل|contact)/.test(t)&&!/(مشاريع|projects)/.test(t))return{tool:'find_engineer',args:{query:grab(raw,/(?:مهندس|engineer|رقم|موبايل)\s+(.+)$/i)||'',project:grab(raw,/(?:مشروع|project)\s+(.+)$/i)||''}};
   // context chain: "وهي فين؟" / "ودا تاريخها؟" after an equipment answer
-  if(MEM.ctx.lastEq&&/^(و)?(هي|هو|ودا|دي|ده)?\s*(فين|where|تاريخها|history|تحويلاتها|سعرها|rate)/.test(t)){
+  if(MEM.ctx.lastEq&&/^(و)?(هي|هو|ودا|دي|ده)?\s*(فين|where|تاريخها|history|تحويلاتها|سعرها|سعره|بكام|كام|rate)/.test(t)){
     if(/تاريخ|history|تحويل/.test(t))return{tool:'transfer_history',args:{query:MEM.ctx.lastEq}};
     if(/سعر|rate/.test(t))return{tool:'rate_lookup',args:{query:MEM.ctx.lastEq}};
     return{tool:'find_equipment',args:{query:MEM.ctx.lastEq}};
@@ -18676,7 +18713,7 @@ A.ask=function(q){
   }
   else { p=oldAsk(q); }
   return p.then(function(r){
-    if(r&&r.data&&Array.isArray(r.data)&&r.data[0]&&(r.data[0].code||r.data[0].equipment)){ MEM.ctx.lastEq=r.data[0].code||r.data[0].equipment; memSave(); }
+    if(r&&r.data&&Array.isArray(r.data)&&r.data[0]&&(r.data[0].code||r.data[0].equipment)){ MEM.ctx.lastEq=r.data[0].code||r.data[0].sap||r.data[0].plant||r.data[0].equipment; memSave(); }
     return r;
   });
 };
