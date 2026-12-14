@@ -19890,5 +19890,133 @@ console.log('%c🤖 HAC AI Agent v4.5 (LLM layer) loaded — '+Object.keys(PARAM
     padding:0 !important;line-height:1 !important;font-size:20px !important;border-radius:12px !important}
 }
 </style>
+<script>
+/* ═════ تقليل تقل السكرول على الموبايل ═════
+   الجداول الكبيرة (مئات/آلاف السطور) هي سبب تهنيج السكرول على التليفون.
+   الحل: نعرض أول PG_LIMIT سطر بس، والباقي بيتفتح بزر «عرض المزيد».
+   الداتا نفسها مش بتتغير — السطور المخفية موجودة في الصفحة وبتظهر عند الضغط.
+   على الشاشات الكبيرة (أكبر من 860px) كل السطور بتظهر عادي. */
+(function(){
+  if(window.__pgLimit) return; window.__pgLimit = 1;
+  var PG_LIMIT = 120, PG_STEP = 120;
+
+  var st = document.createElement('style');
+  st.textContent = '.pg-hide{display:none !important}'
+    + '.pg-more td{position:static !important;box-shadow:none !important;background:transparent !important;text-align:center;padding:14px 8px}'
+    + '.pg-more button{padding:9px 18px;font-size:12px;font-weight:700;cursor:pointer;border-radius:8px;'
+    + 'border:1px solid rgba(240,165,0,.5);background:rgba(240,165,0,.12);color:var(--accent)}'
+    + '@media print{.pg-hide{display:table-row !important}.pg-more{display:none !important}}';
+  (document.head || document.documentElement).appendChild(st);
+
+  function isMobile(){ return window.innerWidth <= 860; }
+
+  /* تقارير PDF/Excel والجداول المطبوعة مش بنلمسها */
+  function skipped(tb){
+    var p = tb;
+    while(p && p.nodeType === 1 && p !== document.body){
+      if(p.getAttribute && p.getAttribute('data-nopg')) return true;
+      if(p.id === 'rp-wrap') return true;
+      if(p.classList && (p.classList.contains('rp-t') || p.classList.contains('cx-tb') || p.classList.contains('cmp-table'))) return true;
+      p = p.parentNode;
+    }
+    return false;
+  }
+
+  function rowsOf(tb){
+    var out = [], k = tb.children;
+    for(var i = 0; i < k.length; i++){
+      if(k[i].tagName === 'TR' && !(k[i].classList && k[i].classList.contains('pg-more'))) out.push(k[i]);
+    }
+    return out;
+  }
+
+  function paint(tb, trs){
+    var more = null, k = tb.children;
+    for(var i = 0; i < k.length; i++) if(k[i].classList && k[i].classList.contains('pg-more')) more = k[i];
+    var total = trs.length, shown = tb.__shown || PG_LIMIT;
+    if(shown > total) shown = total;
+    for(var j = 0; j < total; j++){
+      if(j < shown) trs[j].classList.remove('pg-hide');
+      else trs[j].classList.add('pg-hide');
+    }
+    if(!more) return;
+    var left = total - shown;
+    var btn = more.querySelector('button');
+    if(left <= 0){
+      if(btn) btn.textContent = '';
+      more.style.display = 'none';
+    } else {
+      more.style.display = '';
+      if(btn) btn.textContent = 'عرض المزيد (' + left.toLocaleString('en-US') + ' سطر) ⬇';
+    }
+  }
+
+  function apply(tb){
+    if(!tb || tb.tagName !== 'TBODY') return;
+    var trs = rowsOf(tb);
+
+    /* شاشة كبيرة: نرجّع كل السطور */
+    if(!isMobile()){
+      if(tb.__pgOn){
+        tb.__pgOn = 0; tb.__shown = 0;
+        for(var a = 0; a < trs.length; a++) trs[a].classList.remove('pg-hide');
+        var m0 = tb.querySelector('tr.pg-more'); if(m0) m0.remove();
+      }
+      return;
+    }
+    if(skipped(tb)) return;
+
+    if(trs.length <= PG_LIMIT){
+      var m1 = tb.querySelector('tr.pg-more');
+      if(m1) m1.remove();
+      if(tb.__pgOn){ tb.__pgOn = 0; tb.__shown = 0; for(var b = 0; b < trs.length; b++) trs[b].classList.remove('pg-hide'); }
+      return;
+    }
+
+    var more = tb.querySelector('tr.pg-more');
+    /* إعادة رسم الجدول (بحث/فرز/تحديث داتا) = نبدأ من أول PG_LIMIT سطر تاني */
+    if(!more || tb.lastElementChild !== more){ tb.__shown = PG_LIMIT; }
+    if(!tb.__shown) tb.__shown = PG_LIMIT;
+
+    if(!more){
+      more = document.createElement('tr');
+      more.className = 'pg-more';
+      var td = document.createElement('td');
+      td.colSpan = Math.max(1, trs[0].cells ? trs[0].cells.length : 1);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      td.appendChild(btn);
+      more.appendChild(td);
+      btn.addEventListener('click', function(){
+        /* نعدّ السطور من جديد لأن الجدول ممكن يكون اتغير */
+        var now = rowsOf(tb);
+        tb.__shown = Math.min(now.length, (tb.__shown || PG_LIMIT) + PG_STEP);
+        paint(tb, now);
+      });
+      tb.appendChild(more);
+    }
+    tb.__pgOn = 1;
+    paint(tb, trs);
+  }
+
+  var timer = null;
+  function scan(){
+    if(timer) return;
+    timer = setTimeout(function(){
+      timer = null;
+      var tbs;
+      try{ tbs = document.querySelectorAll('tbody'); }catch(e){ return; }
+      for(var i = 0; i < tbs.length; i++){ try{ apply(tbs[i]); }catch(e){} }
+    }, 200);
+  }
+
+  scan();
+  document.addEventListener('DOMContentLoaded', scan);
+  window.addEventListener('load', scan);
+  window.addEventListener('resize', scan);
+  window.addEventListener('orientationchange', scan);
+  try{ new MutationObserver(scan).observe(document.body, {childList:true, subtree:true}); }catch(e){}
+})();
+</script>
 </body>
 </html>
