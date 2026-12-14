@@ -428,6 +428,14 @@ body:not(.is-viewer) .rd-admin{display:inline-flex !important;}
 }
 #page-executive>div:first-child,#page-dashboard>div:first-child,#page-equipment>div:first-child,#page-transfers>div:first-child,#page-workshop>div:first-child,#page-followup>div:first-child,#page-rentaldb>div:first-child{margin-bottom:16px !important}
 </style>
+<style id="hac-mobile-perf">
+@media (max-width:860px),(pointer:coarse){
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .rp-t tr.un td.rd,.rp-t tr.un td.y,tr.cmp-mark,.cx-ping,.cx-livedot{animation:none!important}
+  .ticker-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+  .ticker-move{animation:none!important;padding-left:0!important}
+}
+</style>
 </head>
 <body class="is-viewer">
 
@@ -1420,9 +1428,9 @@ body:not(.is-viewer) .rd-admin{display:inline-flex !important;}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
 
 <!-- ═══════════════════════════════════════════════════════════
      HAC — GLOBAL NAME CANONICALIZER  (O.D / Project / Category / Equipment / Subcontractor)
@@ -3485,7 +3493,8 @@ function renderFollowUpTable() {
   document.getElementById('fu-table-count').textContent = data.length + ' requests (filtered from ' + FU_DATA.length + ')';
   document.getElementById('fu-table-days').textContent = 'Total: ' + totalDays.toLocaleString() + ' days';
 
-  tbody.innerHTML = data.map(function(r, i){
+  var fuLimit = matchMedia('(max-width:860px),(pointer:coarse)').matches ? (window.__fuLimit || 50) : data.length;
+  tbody.innerHTML = data.slice(0, fuLimit).map(function(r, i){
     const pClass = 'badge-' + (r.provision ? _hacEsc(r.provision.toLowerCase()) : 'hold');
     const wasLabel = r._lastChange ? '<div style="font-size:9px;color:var(--accent);margin-top:2px;">(Was: '+_hacEsc(r._lastChange)+')</div>' : '';
 
@@ -3523,6 +3532,9 @@ function renderFollowUpTable() {
         : '<td style="display:none;"></td>')
     +'</tr>';
   }).join('');
+  if(data.length > fuLimit){
+    tbody.insertAdjacentHTML('beforeend','<tr><td colspan="14" style="text-align:center"><button class="btn-sm vl-keep" onclick="window.__fuLimit='+(fuLimit+50)+';renderFollowUpTable()">عرض المزيد ('+(data.length-fuLimit)+')</button></td></tr>');
+  }
 }
 
 function clearFollowUpData() {
@@ -16290,8 +16302,10 @@ document.addEventListener('keydown',function(e){
 document.addEventListener('keyup',function(e){if(isViewer()&&e.key==='PrintScreen'){try{navigator.clipboard.writeText('HAC \u00b7 PMV \u2014 confidential');}catch(x){}}});
 
 /* ---- idle logout ---- */
-var timer=null;
+var timer=null, lastReset=0;
 function resetIdle(){
+  if(timer && Date.now()-lastReset<1000) return;
+  lastReset=Date.now();
   clearTimeout(timer);
   try{if(!firebase.auth().currentUser)return;}catch(e){return;}
   timer=setTimeout(function(){try{if(typeof toast==='function')toast('Signed out after '+IDLE_MIN+' min of inactivity','error');}catch(e){}try{doLogout();}catch(e){lockNow();}},IDLE_MIN*60*1000);
@@ -16387,7 +16401,7 @@ function sweep(){
   document.querySelectorAll('.nav-divider').forEach(function(d){ if(/Rental Rates/i.test(d.textContent || '')) d.classList.add('vl-hide'); });
 }
 var pending = null;
-function schedule(){ if(pending) return; pending = setTimeout(function(){ pending = null; wrapAll(); sweep(); }, 120); }
+function schedule(){ if(pending) return; pending = setTimeout(function(){ pending = null; wrapAll(); sweep(); }, matchMedia('(pointer:coarse)').matches ? 700 : 120); }
 new MutationObserver(schedule).observe(document.documentElement, {childList:true, subtree:true});
 new MutationObserver(schedule).observe(document.body, {attributes:true, attributeFilter:['class']});
 window.addEventListener('load', function(){ wrapAll(); sweep(); setTimeout(function(){ wrapAll(); sweep(); }, 1500); });
@@ -17997,7 +18011,7 @@ window.HACBI={hub:function(btn){ ensureDash(); openDashboard(DASH_LAST||'executi
       build(p, grp);
     }
   }
-  var t = null; function sched(){ if(t) return; t = setTimeout(function(){ t = null; try{ merge(); }catch(e){} }, 120); }
+  var t = null; function sched(){ if(t) return; t = setTimeout(function(){ t = null; try{ merge(); }catch(e){} }, matchMedia('(pointer:coarse)').matches ? 700 : 120); }
   new MutationObserver(sched).observe(document.body, {childList:true, subtree:true});
   document.addEventListener('DOMContentLoaded', sched); sched();
 })();
@@ -19082,7 +19096,7 @@ var PAGE=120;
   window.renderTable=fast;
   var si=document.getElementById('search-input');
   if(si && !si.__v5){
-    si.__v5=1; var t=null;
+    si.__v5=1; si.removeAttribute('oninput'); var t=null;
     si.addEventListener('input',function(){ clearTimeout(t); t=setTimeout(fast,180); },true);
   }
 })();
